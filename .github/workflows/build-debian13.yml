@@ -64,6 +64,7 @@ jobs:
   build:
     name: Debian 13 (trixie) build
     needs: prepare
+    if: always() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped')
     runs-on: ubuntu-latest
     container: debian:13
 
@@ -82,7 +83,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.prepare.outputs.sha }}
+          ref: ${{ needs.prepare.outputs.sha || github.sha }}
           fetch-depth: 0
 
       - name: Build binary package
