@@ -1,3 +1,10 @@
+polo-file-manager (18.8.7) trixie; urgency=medium
+
+  * fix(release): handle commits without a body when generating changelog
+  * ci: run build job on pull requests too
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Tue, 29 Dec 2026 22:41:32 +0000
+
 polo-file-manager (18.8.6) trixie; urgency=medium
 
   * fix(release): avoid reusing an already released version
