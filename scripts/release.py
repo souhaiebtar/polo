@@ -75,9 +75,11 @@ def commits_since(tag):
         if not record.strip():
             continue
         parts = record.strip("\n").split("\x1f", 2)
-        if len(parts) != 3:
+        if len(parts) < 2:
             continue
-        sha, subject, body = parts
+        sha = parts[0]
+        subject = parts[1]
+        body = parts[2] if len(parts) > 2 else ""
         commits.append((sha.strip(), subject.strip(), body.strip()))
     return commits
 
