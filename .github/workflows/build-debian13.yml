@@ -12,8 +12,63 @@ permissions:
   contents: read
 
 jobs:
+  prepare:
+    name: Prepare version and changelog
+    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      new_tag: ${{ steps.version.outputs.new_tag }}
+      sha: ${{ steps.version.outputs.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Compute version and update changelog
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            python3 scripts/release.py notes --tag "${GITHUB_REF_NAME}"
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "new_tag=false" >> "$GITHUB_OUTPUT"
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            version="$(python3 scripts/release.py bump)"
+            echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+            echo "new_tag=true" >> "$GITHUB_OUTPUT"
+            git add debian/changelog src/Common/Main.vala
+            git commit -m "chore(release): v${version} [skip ci]"
+            git tag -a "v${version}" -m "Polo File Manager ${version} for Debian 13 (trixie)"
+            git push origin HEAD:master
+            git push origin "v${version}"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: release_notes.md
+          if-no-files-found: error
+
   build:
     name: Debian 13 (trixie) build
+    needs: prepare
     runs-on: ubuntu-latest
     container: debian:13
 
@@ -23,7 +78,7 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update
           apt-get install -y --no-install-recommends \
-            git ca-certificates \
+            git ca-certificates python3 \
             build-essential dpkg-dev debhelper devscripts lintian \
             gettext pkgconf valac \
             libgtk-3-dev libgdk-pixbuf-2.0-dev libgee-0.8-dev libvte-2.91-dev \
@@ -32,6 +87,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
 
       - name: Build binary package
@@ -55,7 +111,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: build
+    needs: [prepare, build]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -68,25 +124,20 @@ jobs:
           name: polo-file-manager-debian13-amd64
           path: dist
 
-      - name: Determine release tag
-        id: tag
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=latest-debian13" >> "$GITHUB_OUTPUT"
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Download release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: notes
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
-          target_commitish: ${{ github.sha }}
-          name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'Debian 13 rolling build' }}
-          prerelease: ${{ steps.tag.outputs.prerelease }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ needs.prepare.outputs.sha }}
+          name: ${{ needs.prepare.outputs.tag }}
+          body_path: notes/release_notes.md
+          prerelease: false
           files: dist/*.deb
-          generate_release_notes: true
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}

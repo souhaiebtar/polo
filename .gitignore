@@ -21,3 +21,5 @@ po-temp/
 
 
 src/share/polo/images/clamav-trademark\.webp
+release_notes.md
+__pycache__/
