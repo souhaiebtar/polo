@@ -35,27 +35,9 @@ namespace TeeJee.System{
 	
 	public bool user_is_admin (){
 
-		/* Check if current application is running with admin priviledges */
+		/* Check if current application is running with admin privileges */
 
-		try{
-			// create a process
-			string[] argv = { "sleep", "10" };
-			Pid procId;
-			Process.spawn_async(null, argv, null, SpawnFlags.SEARCH_PATH, null, out procId);
-
-			// try changing the priority
-			Posix.setpriority (Posix.PRIO_PROCESS, procId, -5);
-
-			// check if priority was changed successfully
-			if (Posix.getpriority (Posix.PRIO_PROCESS, procId) == -5)
-				return true;
-			else
-				return false;
-		}
-		catch (Error e) {
-			log_error (e.message);
-			return false;
-		}
+		return (Posix.geteuid() == 0);
 	}
 
 	public int get_user_id(){
@@ -83,15 +65,7 @@ namespace TeeJee.System{
 		
 		// returns effective user id (0 for applications executed with sudo and pkexec)
 
-		int uid = -1;
-		string cmd = "id -u";
-		string std_out, std_err;
-		exec_sync(cmd, out std_out, out std_err);
-		if ((std_out != null) && (std_out.length > 0)){
-			uid = int.parse(std_out);
-		}
-
-		return uid;
+		return (int) Posix.geteuid();
 	}
 	
 	public string get_username(){

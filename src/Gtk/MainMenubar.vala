@@ -1598,6 +1598,11 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 
 		add_cloud_account_browse(menu);
 
+		if (!App.tool_exists("rclone", true)){
+			gtk_menu_add_separator(menu);
+			add_install_rclone(menu);
+		}
+
 		show_all();
 
 		menu.show_all();
@@ -1823,8 +1828,6 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		var submenu = new Gtk.Menu();
 		menu_item.set_submenu(submenu);
 
-		add_install_rclone(submenu);
-		
 		add_install_p7zip(submenu);
 
 		add_clear_thumbnail_cache(submenu);

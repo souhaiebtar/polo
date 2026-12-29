@@ -453,8 +453,8 @@ public class Main : GLib.Object {
 		}
 
 		MimeType.query_mimetypes();
-		DesktopApp.query_apps();
 		MimeApp.query_mimeapps(user_home);
+		// DesktopApp.query_apps() is loaded lazily on first use (see DesktopApp.ensure_queried)
 
 		trashcan = new TrashCan(user_id_effective, user_name_effective, user_home_effective);
 		trashcan.query_items(false);
@@ -495,8 +495,6 @@ public class Main : GLib.Object {
 		init_plugins();
 
 		load_app_config();
-
-		Proc.list_processes();
 	}
 
 	public void start_bash_admin_shell(){

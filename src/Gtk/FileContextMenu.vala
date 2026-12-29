@@ -357,6 +357,7 @@ public class FileContextMenu : Gtk.Menu {
 			|| selected_item.content_type.contains("shellscript")
 			|| selected_item.content_type.contains("application/x-desktop")){
 				
+			DesktopApp.ensure_queried();
 			supported_apps = DesktopApp.text_editors;
 		}
 
@@ -428,6 +429,7 @@ public class FileContextMenu : Gtk.Menu {
 		
 		dialog.close();
 
+		DesktopApp.ensure_queried();
 		if (DesktopApp.applist.has_key(desktop_file_name)){
 			return DesktopApp.applist[desktop_file_name];
 		}
@@ -466,6 +468,7 @@ public class FileContextMenu : Gtk.Menu {
 		var supported_apps = MimeApp.get_supported_apps(selected_item.content_type);
 		if (selected_item.content_type.has_prefix("text/")
 			|| selected_item.content_type.contains("shellscript")){
+			DesktopApp.ensure_queried();
 			supported_apps = DesktopApp.text_editors;
 		}
 		

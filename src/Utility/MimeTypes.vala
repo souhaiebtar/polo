@@ -126,7 +126,9 @@ public class MimeApp : GLib.Object {
 	public static DesktopApp? get_default_app(string mimetype){	
 		DesktopApp app = null;
 
-		if (!MimeType.mimetypes.has_key(mimetype)){
+		DesktopApp.ensure_queried();
+
+		if ((MimeType.mimetypes == null) || !MimeType.mimetypes.has_key(mimetype)){
 			log_debug("MimeType.mimetypes: no_key: %s".printf(mimetype));
 			return null;
 		}
@@ -154,6 +156,8 @@ public class MimeApp : GLib.Object {
 	public static Gee.ArrayList<DesktopApp> get_supported_apps(string mimetype){
 		var list = new Gee.ArrayList<DesktopApp>();
 		
+		DesktopApp.ensure_queried();
+
 		foreach(DesktopApp app in DesktopApp.applist.values){
 			if (app.mimetypes.contains(mimetype)){
 				list.add(app);
@@ -252,46 +256,49 @@ public class MimeType : GLib.Object {
 
 	public static void query_mimetypes(){
 		log_debug("MimeType.query_mimetypes()");
-		
+
 		mimetypes = new Gee.HashMap<string,MimeType>();
-		
-		FileEnumerator enu, enu2;
-		FileInfo info, info2;
-		File file = File.parse_name ("/usr/share/mime");
 
-		if (!file.query_exists()) {
-			return;
-		}
-		
-		try{
-			//recurse subdirs
-			enu = file.enumerate_children ("%s".printf(FileAttribute.STANDARD_NAME), 0);
-			while ((info = enu.next_file()) != null) {
-				string subdir_name = info.get_name();
-				string subdir_path = "/usr/share/mime/%s".printf(subdir_name);
+		// Populate from the shared MIME database using GLib (a few cached lookups)
+		// instead of parsing every XML file under /usr/share/mime at startup.
+		var dirs = GLib.ContentType.get_mime_dirs();
+		foreach(string mime_dir in dirs){
+			File dir = File.parse_name(mime_dir);
+			if (!dir.query_exists()){ continue; }
 
-				if (!dir_exists(subdir_path)){
-					continue;
-				}
+			try{
+				FileEnumerator enu = dir.enumerate_children(FileAttribute.STANDARD_NAME, 0);
+				FileInfo info;
+				while ((info = enu.next_file()) != null){
+					string subdir_name = info.get_name();
+					string subdir_path = path_combine(mime_dir, subdir_name);
+					if (!dir_exists(subdir_path)){ continue; }
 
-				File file2 = File.parse_name (subdir_path);
-				
-				//recurse xml
-				enu2 = file2.enumerate_children ("%s".printf(FileAttribute.STANDARD_NAME), 0);
-				while ((info2 = enu2.next_file()) != null) {
-					string xml_name = info2.get_name();
-					string xml_path = "%s/%s".printf(subdir_path, xml_name);
+					File file2 = File.parse_name(subdir_path);
+					FileEnumerator enu2 = file2.enumerate_children(FileAttribute.STANDARD_NAME, 0);
+					FileInfo info2;
+					while ((info2 = enu2.next_file()) != null){
+						string xml_name = info2.get_name();
+						if (!xml_name.has_suffix(".xml")){ continue; }
 
-					if (!file_exists(xml_path)){
-						continue;
+						string mime_type = subdir_name + "/" + xml_name[0:xml_name.length-4];
+						if (mimetypes.has_key(mime_type)){ continue; }
+						if (GLib.ContentType.is_unknown(mime_type)){ continue; }
+
+						var mime = new MimeType();
+						mime.type = mime_type;
+						mime.comment = GLib.ContentType.get_description(mime_type);
+						string? generic_icon = GLib.ContentType.get_generic_icon_name(mime_type);
+						if (generic_icon != null){
+							mime.generic_icon = generic_icon;
+						}
+						mimetypes[mime_type] = mime;
 					}
-				
-					parse_mimetype_xml(xml_path);
 				}
 			}
-		}
-		catch (GLib.Error e) {
-			log_error (e.message);
+			catch (GLib.Error e){
+				log_debug("query_mimetypes(): %s".printf(e.message));
+			}
 		}
 	}
 
@@ -375,6 +382,16 @@ public class DesktopApp : GLib.Object {
 
 	public static Gee.HashMap<string,DesktopApp> applist;
 	public static Gee.ArrayList<DesktopApp> text_editors;
+
+	public static bool is_queried(){
+		return (applist != null);
+	}
+
+	public static void ensure_queried(){
+		if (applist == null){
+			query_apps();
+		}
+	}
 	
 	public static void query_apps(){
 		log_debug("DesktopApp.query_apps()");
@@ -548,6 +565,7 @@ public class DesktopApp : GLib.Object {
 	}
 
 	public static DesktopApp? get_app_by_filename(string app_filename){
+		ensure_queried();
 		foreach(var app in DesktopApp.applist.values){
 			if (app.desktop_file_name == app_filename){
 				return app;
@@ -557,6 +575,8 @@ public class DesktopApp : GLib.Object {
 	}
 
 	public static Gee.ArrayList<DesktopApp> get_all_apps(){
+
+		ensure_queried();
 		
 		var list = new Gee.ArrayList<DesktopApp>();
 

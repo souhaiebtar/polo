@@ -270,19 +270,10 @@ namespace TeeJee.ProcessHelper{
 	
 	public string get_cmd_path (string cmd_tool){
 
-		/* Returns the full path to a command */
+		/* Returns the full path to a command (resolved from PATH without spawning a process) */
 
-		try {
-			int exitCode;
-			string stdout, stderr;
-			Process.spawn_command_line_sync("which " + cmd_tool, out stdout, out stderr, out exitCode);
-			stdout = stdout.strip().replace("\n","");
-	        return stdout;
-		}
-		catch (Error e){
-	        log_error (e.message);
-	        return "";
-	    }
+		string? path = Environment.find_program_in_path(cmd_tool);
+		return (path != null) ? path : "";
 	}
 
 	public bool cmd_exists(string cmd_tool){

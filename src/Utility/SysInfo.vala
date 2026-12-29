@@ -47,10 +47,10 @@ public class SysInfo : GLib.Object {
 
 	public void query_arch(){
 
-		string std_out, std_err;
-		exec_sync("uname -m", out std_out, out std_err);
+		Posix.utsname info = new Posix.utsname();
+		string machine = (info.machine != null) ? info.machine : "";
 
-		if (std_out.replace("\n","").strip().down() == "x86_64"){
+		if (machine.down() == "x86_64"){
 			arch = 64;
 		}
 		else{
@@ -60,10 +60,8 @@ public class SysInfo : GLib.Object {
 	
 	public void query_cpu_cores(){
 
-		string std_out, std_err;
-		exec_sync("grep -c ^processor /proc/cpuinfo", out std_out, out std_err);
-
-		cpu_cores = int.parse(std_out);
+		uint cores = get_num_processors();
+		cpu_cores = (cores > 0) ? (int) cores : 1;
 	}
 
 	public void query_host_name(){		
@@ -73,10 +71,21 @@ public class SysInfo : GLib.Object {
 
 	public void query_memory(){
 
-		string std_out, std_err;
-		exec_script_sync("grep MemTotal /proc/meminfo | awk '{print $2}'", out std_out, out std_err);
-
-		mem_total_mb = (int) (int.parse(std_out) / 1024.0);
+		var txt = file_read("/proc/meminfo");
+		mem_total_mb = 0;
+		if (txt != null){
+			foreach(string line in txt.split("\n")){
+				if (line.has_prefix("MemTotal:")){
+					foreach(string part in line.split(" ")){
+						if (part.strip().length > 0 && part.strip().down() != "memtotal:"){
+							mem_total_mb = (int) (int64.parse(part.strip()) / 1024);
+							break;
+						}
+					}
+					break;
+				}
+			}
+		}
 	}
 
 	public void print(){

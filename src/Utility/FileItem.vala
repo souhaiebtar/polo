@@ -1176,8 +1176,21 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 	}
 
 	public Device? get_device(){
-		return Device.get_device_for_path(file_path);
+		// During Statusbar.refresh_summary() this is called with the current
+		// folder on every selection change; get_device_for_path() uses df.
+		// Cache the result per path to avoid spawning df repeatedly.
+		if (device_cache_path == file_path && device_cache_valid){
+			return device_cache_device;
+		}
+		device_cache_device = Device.get_device_for_path(file_path);
+		device_cache_path = file_path;
+		device_cache_valid = true;
+		return device_cache_device;
 	}
+
+	private static string device_cache_path = "";
+	private static Device? device_cache_device = null;
+	private static bool device_cache_valid = false;
 	
 	// query info --------------------------
 
@@ -1199,43 +1212,13 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 				file = File.new_for_uri(file_uri);
 			}
 
-			if (!file.query_exists()) {
-				log_debug("query_file_info(): not found: %s".printf(file_path));
-				return;
-			}
-
 			mutex_file_info.lock();
 			
-			// get type without following symlinks
+			// Single stat call when not a symlink: query everything with NOFOLLOW
+			// and use it directly. Only symlinks need a second lookup that follows
+			// the link.
 
-			info = file.query_info("%s,%s,%s".printf(
-									   FileAttribute.STANDARD_TYPE,
-									   FileAttribute.STANDARD_ICON,
-									   FileAttribute.STANDARD_SYMLINK_TARGET),
-									   FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
-
-			var item_file_type = info.get_file_type();
-
-			if (item_file_type == FileType.SYMBOLIC_LINK) {
-				//this.icon = GLib.Icon.new_for_string("emblem-symbolic-link");
-				this.is_symlink = true;
-				this.symlink_target = info.get_symlink_target();
-			}
-			else {
-				this.is_symlink = false;
-				this.symlink_target = "";
-			}
-
-			this.icon = info.get_icon();
-
-			//NOTE: permissions of symbolic links are never used
-
-			//log_trace("query_info: %s".printf(timer_elapsed_string(timer)));
-			//timer_restart(timer);
-
-			// get file info by follow symlinks ---------------------------------------
-
-			info = file.query_info("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s".printf(
+			string attrs = "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s".printf(
 									   FileAttribute.STANDARD_TYPE,
 									   FileAttribute.STANDARD_SIZE,
 									   FileAttribute.STANDARD_ICON,
@@ -1256,16 +1239,39 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 									   FileAttribute.ACCESS_CAN_TRASH,
 									   FileAttribute.ACCESS_CAN_WRITE,
 									   FileAttribute.UNIX_MODE,
-									   FileAttribute.ID_FILESYSTEM//,
-									   //FileAttribute.GVFS_BACKEND
-									   ), 0);
+									   FileAttribute.ID_FILESYSTEM,
+									   FileAttribute.STANDARD_SYMLINK_TARGET);
 
-			//log_trace("query_info: %s".printf(timer_elapsed_string(timer)));
+			try {
+				info = file.query_info(attrs, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+			}
+			catch (Error e) {
+				if (e is IOError.NOT_FOUND){
+					log_debug("query_file_info(): not found: %s".printf(file_path));
+					mutex_file_info.unlock();
+					return;
+				}
+				throw e;
+			}
+
+			var item_file_type = info.get_file_type();
+
+			if (item_file_type == FileType.SYMBOLIC_LINK) {
+				this.is_symlink = true;
+				this.symlink_target = info.get_symlink_target();
+				this.icon = info.get_icon();
+
+				// get file info by following symlink
+				info = file.query_info(attrs, 0);
+			}
+			else {
+				this.is_symlink = false;
+				this.symlink_target = "";
+				this.icon = info.get_icon();
+			}
 
 			// file type resolved
 			this.file_type = info.get_file_type();
-
-			//log_debug("resolved_type: %s, %s".printf(file_name, file_type.to_string()));
 
 			if (file_type == FileType.SYMBOLIC_LINK){
 				this.is_symlink_broken = true;
@@ -1287,7 +1293,10 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			}
 
 			// modified
-			this.modified = (new DateTime.from_timeval_utc(info.get_modification_time())).to_local();
+			if (info.has_attribute(FileAttribute.TIME_MODIFIED)){
+				var mtime = info.get_attribute_uint64(FileAttribute.TIME_MODIFIED);
+				this.modified = (new DateTime.from_unix_utc((int64) mtime)).to_local();
+			}
 
 			if (info.has_attribute(FileAttribute.TIME_ACCESS)){
 				var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_ACCESS); // convert uint64 to int64
@@ -1425,13 +1434,13 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 			// recurse children -----------------------
 			
-			enumerator = file.enumerate_children ("%s".printf(FileAttribute.STANDARD_NAME), 0);
+			enumerator = file.enumerate_children ("%s,%s".printf(FileAttribute.STANDARD_NAME, FileAttribute.STANDARD_TYPE), 0);
 			while ((info = enumerator.next_file()) != null) {
 				//log_debug("FileItem: query_children(): found: %s".printf(info.get_name()));
 				string child_name = info.get_name();
 				string child_path = GLib.Path.build_filename(file_path, child_name);
 				//log_debug("FileItem: query_children(): child_path: %s".printf(child_path));
-				this.add_child_from_disk(child_path, depth - 1);
+				this.add_child_from_disk(child_path, depth - 1, info.get_file_type());
 				//child.is_stale = false;
 				//log_debug("fresh: name: %s".printf(child.file_name));
 				//if (query_children_aborted) { break; }
@@ -1638,7 +1647,7 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 	// instance methods ------------------------------------------
 
-	public FileItem? add_child_from_disk(string child_item_file_path, int depth = -1) {
+	public FileItem? add_child_from_disk(string child_item_file_path, int depth = -1, FileType? known_type = null) {
 
 		/* Adds specified item on disk to current FileItem
 		 * Adds the item's children recursively if depth is -1 or > 0
@@ -1658,10 +1667,15 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			FileInfo info;
 			File file = File.parse_name(child_item_file_path);
 
-			if (!file.query_exists()) { return null; }
-
-			// query file type
-			var item_file_type = file.query_file_type(FileQueryInfoFlags.NONE);
+			// query file type (reuse the type from the directory enumeration when known)
+			FileType item_file_type;
+			if (known_type != null){
+				item_file_type = known_type;
+			}
+			else{
+				if (!file.query_exists()) { return null; }
+				item_file_type = file.query_file_type(FileQueryInfoFlags.NONE);
+			}
 
 			// add item
 			item = this.add_child(child_item_file_path, item_file_type, 0, 0, true);
@@ -1680,7 +1694,7 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 			// enumerate item's children ----------------------------
 			
-			enumerator = file.enumerate_children ("%s,%s".printf(FileAttribute.STANDARD_NAME,FileAttribute.STANDARD_TYPE), 0);
+			enumerator = file.enumerate_children ("%s".printf(FileAttribute.STANDARD_NAME), 0);
 			
 			while ((info = enumerator.next_file()) != null) {
 
@@ -2084,8 +2098,12 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 	}
 	
 	public void set_content_type_desc(){
-		if ((content_type.length > 0) && MimeType.mimetypes.has_key(this.content_type)){
+		if (content_type.length == 0){ return; }
+		if ((MimeType.mimetypes != null) && MimeType.mimetypes.has_key(this.content_type)){
 			this.content_type_desc = MimeType.mimetypes[this.content_type].comment;
+		}
+		else if (this.content_type_desc.length == 0){
+			this.content_type_desc = GLib.ContentType.get_description(this.content_type);
 		}
 	}
 	

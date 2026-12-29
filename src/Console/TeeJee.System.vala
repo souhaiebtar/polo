@@ -71,15 +71,7 @@ namespace TeeJee.System{
 		
 		// returns effective user id (0 for applications executed with sudo and pkexec)
 
-		int uid = -1;
-		string cmd = "id -u";
-		string std_out, std_err;
-		exec_sync(cmd, out std_out, out std_err);
-		if ((std_out != null) && (std_out.length > 0)){
-			uid = int.parse(std_out);
-		}
-
-		return uid;
+		return (int) Posix.geteuid();
 	}
 	
 	public string get_username(){
