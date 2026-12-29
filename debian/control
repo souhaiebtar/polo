@@ -1,16 +1,48 @@
 Source: polo-file-manager
 Section: utils
-Priority: extra
+Priority: optional
 Maintainer: Tony George <tony.george.kol@gmail.com>
-Build-Depends: debhelper (>= 8.0.0), autotools-dev, valac, libgtk-3-dev, libgee-0.8-dev, libvte-2.91-dev, libjson-glib-dev, libxml2-dev
-Standards-Version: 3.9.3
-Homepage: http://teejeetech.blogspot.in/
-#Vcs-Git: git://git.debian.org/collab-maint/hello.git
-#Vcs-Browser: http://git.debian.org/?p=collab-maint/hello.git;a=summary
+Build-Depends: debhelper-compat (= 13),
+               gettext,
+               pkgconf | pkg-config,
+               valac,
+               libgtk-3-dev,
+               libgee-0.8-dev,
+               libvte-2.91-dev,
+               libjson-glib-dev,
+               libxml2-dev
+Standards-Version: 4.7.2
+Homepage: https://github.com/teejee2008/polo
+Rules-Requires-Root: no
 
 Package: polo-file-manager
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, libgee-0.8-2, libvte-2.91-0, libjson-glib-1.0-0, libxml2, rsync, ffmpeg, mediainfo, p7zip, p7zip-full, p7zip-rar, tar, pigz | gzip, pbzip2 | bzip2, xz-utils, fish, qemu-kvm, qemu-utils, gvfs, gvfs-backends, wget, pv, trash-cli
-Recommends: libimage-exiftool-perl, ghostscript, p7zip, p7zip-full, p7zip-rar, qemu-kvm, qemu-utils, cpulimit
-Description: A modern file manager for Linux
- A modern file manager for Linux
+Depends: ${shlibs:Depends},
+         ${misc:Depends},
+         rsync,
+         ffmpeg,
+         mediainfo,
+         7zip | p7zip-full | p7zip,
+         pigz,
+         pbzip2 | bzip2,
+         xz-utils,
+         fish,
+         qemu-system-x86 | qemu-kvm,
+         qemu-utils,
+         gvfs,
+         gvfs-backends,
+         wget,
+         pv,
+         trash-cli,
+         xdg-utils,
+         udisks2
+Recommends: libimage-exiftool-perl,
+            ghostscript,
+            cpulimit,
+            rclone,
+            qemu-system-x86,
+            qemu-utils
+Description: modern file manager for Linux
+ Polo is a modern, light-weight file manager for Linux with support for
+ multiple panes and tabs, browsing and creating archives, cloud storage,
+ device management, and managing KVM disk images.

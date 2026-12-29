@@ -17,8 +17,8 @@ app_fullname='Polo'
 vte_symbol = -D VTE_291
 vte_version=$(shell { (pkg-config --modversion vte-2.91 | cut -d. -f 2); } )
 vala_version=$(shell { (valac --version | cut -d. -f 2); } )
-dist_id=$(shell { (lsb_release -i -s); } )
-dist_codename=$(shell { (lsb_release -c -s); } )
+dist_id=$(shell { ( . /etc/os-release 2>/dev/null && echo "$${ID:-}" ); } )
+dist_codename=$(shell { ( . /etc/os-release 2>/dev/null && echo "$${VERSION_CODENAME:-}" ); } )
 
 ifeq ($(shell { test ${vte_version} -lt 52 ; echo $$? ; } ), 0)
 vte_symbol=$(shell echo '-D VTE_291_OLD')
@@ -107,8 +107,8 @@ install:
 	mkdir -p "$(DESTDIR)$(launcherdir)"
 	mkdir -p "$(DESTDIR)$(sharedir)/${app_name}"
 	mkdir -p "$(DESTDIR)$(sharedir)/pixmaps"
-	mkdir -p "$(DESTDIR)$(sharedir)/appdata"
-	mkdir -p "$(DESTDIR)/var/log/polo"
+	mkdir -p "$(DESTDIR)$(sharedir)/metainfo"
+	mkdir -p "$(DESTDIR)$(sharedir)/icons/hicolor/256x256/apps"
 	
 	#binary
 	install -m 0755 ${app_name}-gtk "$(DESTDIR)$(bindir)"
@@ -118,17 +118,23 @@ install:
 
 	#shared files
 	cp -dpr --no-preserve=ownership -t "$(DESTDIR)$(sharedir)/${app_name}" ./share/${app_name}/*
-	chmod --recursive 0755 $(DESTDIR)$(sharedir)/${app_name}/*
-	chmod a+x $(DESTDIR)$(sharedir)/${app_name}/files/gtk-theme/install-gtk-theme
+	find "$(DESTDIR)$(sharedir)/${app_name}" -type d -exec chmod 0755 {} +
+	find "$(DESTDIR)$(sharedir)/${app_name}" -type f -exec chmod 0644 {} +
+	chmod 0755 "$(DESTDIR)$(sharedir)/${app_name}/files/install-p7zip.sh"
+	chmod 0755 "$(DESTDIR)$(sharedir)/${app_name}/files/install-rclone.sh"
+	chmod 0755 "$(DESTDIR)$(sharedir)/${app_name}/files/gtk-theme/install-gtk-theme"
+	chmod 0755 "$(DESTDIR)$(sharedir)/${app_name}/files/udisks2/udisks2-automount-disable.sh"
+	chmod 0755 "$(DESTDIR)$(sharedir)/${app_name}/files/udisks2/udisks2-automount-enable.sh"
 
 	#launcher
 	install -m 0644 ${app_name}-gtk.desktop "$(DESTDIR)$(launcherdir)"
 
 	#app icon
-	install -m 0755 ./share/pixmaps/${app_name}.png "$(DESTDIR)$(sharedir)/pixmaps/"
+	install -m 0644 ./share/pixmaps/${app_name}.png "$(DESTDIR)$(sharedir)/pixmaps/"
+	install -m 0644 ./share/pixmaps/${app_name}.png "$(DESTDIR)$(sharedir)/icons/hicolor/256x256/apps/${app_name}.png"
 
-	# appdata
-	install -m 0755 ../debian/${app_name}-gtk.appdata.xml "$(DESTDIR)$(sharedir)/appdata"
+	# appdata (Debian 13 AppStream uses /usr/share/metainfo)
+	install -m 0644 ../debian/${app_name}-gtk.appdata.xml "$(DESTDIR)$(sharedir)/metainfo"
 
 	# translations
 	for lang in de fr nl sv tr ; do \
@@ -152,9 +158,11 @@ uninstall:
 
 	#app icon
 	rm -f "$(DESTDIR)$(sharedir)/pixmaps/${app_name}.png"
+	rm -f "$(DESTDIR)$(sharedir)/icons/hicolor/256x256/apps/${app_name}.png"
 
 	# appdata
 	rm -f "$(DESTDIR)$(sharedir)/appdata/${app_name}-gtk.appdata.xml"
+	rm -f "$(DESTDIR)$(sharedir)/metainfo/${app_name}-gtk.appdata.xml"
 
 	#translations
 	rm -f $(DESTDIR)$(localedir)/*/LC_MESSAGES/${app_name}.mo

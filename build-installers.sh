@@ -11,7 +11,7 @@ rm -vf release/*.deb
 
 arches=""
 if [ -z $1 ]; then
-	arches="i386 amd64"
+	arches="amd64"
 	# build deb
 	sh build-deb.sh
 else
