@@ -209,9 +209,18 @@ def cmd_bump(args):
     version_tuple = bump_tuple(base_version, kind)
     version = "%d.%d.%d" % version_tuple
 
-    if args.type is None and parse_semver(changelog_version) == version_tuple:
-        log(f"E: Next version {version} already matches debian/changelog")
-        return 1
+    changelog_base = parse_semver(changelog_version)
+    # Skip already-published versions: never reuse a version that is already
+    # in debian/changelog or tagged.
+    while True:
+        taken = (changelog_base is not None and version_tuple == changelog_base)
+        if not taken and latest is not None and version_tuple == latest[0]:
+            taken = True
+        if not taken:
+            break
+        version_tuple = bump_tuple(version_tuple, "patch")
+        version = "%d.%d.%d" % version_tuple
+    version = "%d.%d.%d" % version_tuple
 
     bullets = []
     for _sha, subject, _body in commits:
