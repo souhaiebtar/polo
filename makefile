@@ -12,6 +12,9 @@ app-util-gtk3:
 
 app-util-disk:
 	cd src; make app-util-disk
+
+app-util-image:
+	cd src; make app-util-image
 	
 clean:
 	cd src; make clean

@@ -2576,10 +2576,10 @@ public class FileContextMenu : Gtk.Menu {
 			sg_label);
 
 		menu_item.activate.connect (() => {
-			//view.set_wallpaper(); // check size
+			view.image_set_wallpaper();
 		});
 
-		menu_item.sensitive = false;
+		menu_item.sensitive = (selected_item != null);
 	}
 	
 	private void add_image_optimize_png(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){

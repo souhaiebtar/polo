@@ -2419,6 +2419,8 @@ public class Settings : Gtk.Box, IPaneActive {
 			add_option_image_decolor(vbox_group);
 
 			add_option_image_boost_color(vbox_group);
+
+			add_option_image_reduce_color(vbox_group);
 		}
 	}
 
@@ -2891,6 +2893,20 @@ public class Settings : Gtk.Box, IPaneActive {
 
 		chk.toggled.connect(()=>{
 			App.overwrite_image_boost_color = chk.active;
+		});
+	}
+
+	private void add_option_image_reduce_color(Gtk.Box box){
+
+		var chk = new Gtk.CheckButton.with_label(_("Reduce Color"));
+		box.add(chk);
+
+		chk.set_tooltip_text(_("If selected, the action will replace original file on success, instead of creating new file."));
+
+		chk.active = App.overwrite_image_reduce_color;
+
+		chk.toggled.connect(()=>{
+			App.overwrite_image_reduce_color = chk.active;
 		});
 	}
 

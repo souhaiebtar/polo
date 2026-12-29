@@ -44,7 +44,7 @@ endif
 
 define_symbols=$(shell { echo "${vte_symbol} ${gtk3_symbol}"; } )
 
-all: app-gtk app-translations app-util-disk app-util-gtk3 
+all: app-gtk app-translations app-util-disk app-util-image app-util-gtk3 
 
 app-gtk:
 
@@ -69,6 +69,10 @@ app-util-disk:
 	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
 		"polo-disk.vala" Console/*.vala --Xcc="-Os" -o polo-disk --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8
 
+app-util-image:
+	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
+		"polo-image.vala" Console/*.vala --Xcc="-Os" -o polo-image --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8 --pkg gdk-pixbuf-2.0
+
 app-translations:
 
 	# update translation template
@@ -84,7 +88,8 @@ app-translations:
 		Common/*.vala \
 		Gtk/*.vala \
 		Utility/*.vala \
-		Utility/Gtk/*.vala
+		Utility/Gtk/*.vala \
+		polo-image.vala
 
 	# update translation files
 	for lang in de fr nl sv tr ; do \
@@ -97,7 +102,7 @@ clean:
 	rm -rfv ../release/{source,i386,amd64,armel,armhf}
 	rm -rfv ../release/*.{run,deb}
 	rm -rfv *.c *.o *.mo
-	rm -fv ${app_name}-gtk ${app_name}-gtk3-helper ${app_name}-disk
+	rm -fv ${app_name}-gtk ${app_name}-gtk3-helper ${app_name}-disk ${app_name}-image
 
 install:
 	mkdir -p "$(DESTDIR)$(bindir)"
@@ -114,6 +119,7 @@ install:
 	install -m 0755 ${app_name}-gtk "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-gtk3-helper "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-disk "$(DESTDIR)$(bindir)"
+	install -m 0755 ${app_name}-image "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-uninstall "$(DESTDIR)$(bindir)"
 
 	#shared files
@@ -148,6 +154,7 @@ uninstall:
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-gtk"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-gtk3-helper"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-disk"
+	rm -f "$(DESTDIR)$(bindir)/${app_name}-image"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-uninstall"
 
 	#shared files

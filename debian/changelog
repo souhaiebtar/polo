@@ -7,6 +7,9 @@ polo-file-manager (18.8.5+trixie1) trixie; urgency=low
     (p7zip-rar, qemu-kvm, p7zip, p7zip-full) in favour of 7zip, qemu-system-x86
   * debian/rules: replace removed autotools-dev add-on; build explicitly
   * debian/polo-gtk.appdata.xml: install to /usr/share/metainfo
+  * Add new polo-image plugin: Image Optimization & Adjustment Tools
+    (optimize PNG, reduce JPEG quality, resize, rotate, boost/reduce/remove
+    colors, set as wallpaper, convert between PNG, JPEG, TIFF, BMP, ICO)
   * Add GitHub Actions CI workflow for Debian 13 builds and packaging
 
  -- souhaiebtar <tarhounisouhaieb@gmail.com>  Tue, 29 Dec 2026 12:00:00 +0100

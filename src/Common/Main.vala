@@ -551,7 +551,7 @@ public class Main : GLib.Object {
 		tools["polo-clamav"] = new Tool("polo-clamav","polo-clamav","ClamAV Plugin (Donation)");
 		tools["polo-iso"] = new Tool("polo-iso","polo-iso","Polo ISO Plugin (Donation)");
 		tools["polo-pdf"] = new Tool("polo-pdf","polo-pdf","Polo PDF Plugin (Donation)");
-		tools["polo-image"] = new Tool("polo-image","polo-image","Polo Image Plugin (Donation)");
+		tools["polo-image"] = new Tool("polo-image","polo-image","Polo Image Optimization and Adjustment Plugin");
 		tools["polo-yt"] = new Tool("polo-yt","polo-yt","Polo Video Download Plugin (Donation)");
 		tools["polo-disk"] = new Tool("polo-disk","polo-disk","Polo Disk Helper Plugin");
 		tools["gnome-disks"] = new Tool("gnome-disks","gnome-disks","GNOME Disk Utility");
@@ -597,11 +597,14 @@ public class Main : GLib.Object {
 
 	public void check_all_plugins(){
 		
-		foreach(var plugin in plugins.values){
+		foreach(var name in plugins.keys){
 			
+			var plugin = plugins[name];
+
 			plugin.check_availablity();
 
-			if (plugin.available){
+			// polo-image is bundled with the application and is not a donation plugin
+			if (plugin.available && (name != "image")){
 				donation_plugins_found = true;
 			}
 		}

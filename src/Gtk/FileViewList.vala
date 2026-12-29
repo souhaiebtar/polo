@@ -5574,9 +5574,9 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			return;
 		}
 
-		if (!check_pngcrush()){ return; }
-
 		if (!check_plugin("image")){ return; }
+
+		if (!check_pngcrush()){ return; }
 		
 		err_log_clear();
 
@@ -5728,6 +5728,35 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		action.execute();
 	}
 
+
+	public void image_set_wallpaper(){
+
+		var files = selected_images();
+		if (files.size == 0){
+			gtk_messagebox(_("No Images Selected"),_("Select the image files to convert"), window, true);
+			return;
+		}
+
+		if (!check_plugin("image")){ return; }
+
+		string cmd = "polo-image set-wallpaper '%s'".printf(escape_single_quote(files[0]));
+		log_debug(cmd);
+
+		string std_out, std_err;
+		int status = exec_script_sync(cmd, out std_out, out std_err);
+
+		if (status != 0){
+			string msg = (_("Failed to set wallpaper"));
+			if (std_err != null && std_err.strip().length > 0){
+				msg += ": " + std_err.strip();
+			}
+			gtk_messagebox(_("Error"), msg, window, true);
+			return;
+		}
+
+		pane.add_message(_("Set wallpaper") + ": %s".printf(file_basename(files[0])), Gtk.MessageType.INFO);
+		pane.refresh_message_panel();
+	}
 
 	public void verify_checksums(){
 
