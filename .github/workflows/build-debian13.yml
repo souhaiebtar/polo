@@ -14,14 +14,13 @@ permissions:
 jobs:
   prepare:
     name: Prepare version and changelog
-    if: github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[skip ci]')
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      new_tag: ${{ steps.version.outputs.new_tag }}
       sha: ${{ steps.version.outputs.sha }}
 
     steps:
@@ -44,17 +43,13 @@ jobs:
             version="${GITHUB_REF_NAME#v}"
             python3 scripts/release.py notes --tag "${GITHUB_REF_NAME}"
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-            echo "new_tag=false" >> "$GITHUB_OUTPUT"
             echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
           else
             version="$(python3 scripts/release.py bump)"
             echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-            echo "new_tag=true" >> "$GITHUB_OUTPUT"
             git add debian/changelog src/Common/Main.vala
             git commit -m "chore(release): v${version} [skip ci]"
-            git tag -a "v${version}" -m "Polo File Manager ${version} for Debian 13 (trixie)"
             git push origin HEAD:master
-            git push origin "v${version}"
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
