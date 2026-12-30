@@ -1,3 +1,9 @@
+polo-file-manager (18.8.9) trixie; urgency=medium
+
+  * fix(dnd): enable drag and drop of files to folders, sidebar, and desktop
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Wed, 30 Dec 2026 01:21:15 +0000
+
 polo-file-manager (18.8.8) trixie; urgency=medium
 
   * chore: ignore build artifacts
