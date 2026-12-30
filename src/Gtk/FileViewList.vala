@@ -75,6 +75,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 	public Gtk.TreeViewColumn col_original_path;
 	public Gtk.TreeViewColumn col_deletion_date;
 	public Gtk.TreeViewColumn col_spacer;
+	public Gtk.TreeViewColumn col_git;
 	public Gtk.CellRendererText cell_name;
 
 	private bool thumbnail_update_is_required = false;
@@ -96,6 +97,12 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 	public string filter_pattern = "";
 	public bool filter_pattern_match_start = false;
+
+	// compiled form of filter_pattern (see PatternMatcher); rebuilt by filter()
+	private bool filter_is_regex = false;
+	private bool filter_is_glob = false;
+	private Regex? filter_regex = null;
+	private bool filter_pattern_error = false;
 	
 	public int query_items_delay = 0;
 	
@@ -281,6 +288,8 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		add_col_original_path();
 
 		add_col_deleted_date();
+
+		add_col_git();
 
 		add_col_spacer();
 
@@ -988,6 +997,23 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
+	private void add_col_git() {
+
+		var col = new TreeViewColumn();
+		col.title = _("Git");
+		col.resizable = true;
+		col.reorderable = true;
+		col.min_width = 40;
+		treeview.append_column(col);
+		col_git = col;
+
+		var cell_text = new CellRendererText ();
+		col.pack_start (cell_text, false);
+
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_GIT);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
+	}
+
 	private void add_col_spacer() {
 
 		var col = new TreeViewColumn();
@@ -1053,6 +1079,9 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		col_deletion_date.set_data<string>("name", "deletion_date");
 		col_deletion_date.set_data<FileViewColumn>("index", FileViewColumn.DELETION_DATE);
 		
+		col_git.set_data<string>("name", "git");
+		col_git.set_data<FileViewColumn>("index", FileViewColumn.UNSORTABLE);
+
 		col_spacer.set_data<string>("name", "spacer");
 		col_spacer.set_data<FileViewColumn>("index", FileViewColumn.UNSORTABLE); 
 		
@@ -1466,6 +1495,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		log_debug("sort_column_order: %s".printf(sort_column_desc ? "desc" : "asc"));
 
 		sort();
+		save_folder_view_settings();
 	}
 
 	public FileViewColumn get_sort_column_index(){
@@ -1480,6 +1510,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		log_debug("set_sort_column_by_index(): %s".printf(col_index.to_string()));
 		sort_column_index = col_index;
 		sort();
+		save_folder_view_settings();
 	}
 
 	public void set_sort_column_by_treeviewcolumn(Gtk.TreeViewColumn tv_column){
@@ -1487,12 +1518,14 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		var col_index = tv_column.get_data<FileViewColumn>("index");
 		sort_column_index = col_index;
 		sort();
+		save_folder_view_settings();
 	}
 
 	public void set_sort_column_desc(bool active){
 		log_debug("set_sort_column_desc(): %s".printf(active.to_string()));
 		sort_column_desc = active;
 		sort();
+		save_folder_view_settings();
 	}
 
 	private void update_column_headers(){
@@ -2068,6 +2101,10 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		}
 
 		refresh(false, false);
+
+		if (set_by_user){
+			save_folder_view_settings();
+		}
 	}
 
 	public void set_view_mode_user(){
@@ -2126,7 +2163,26 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		}
 
 		current_location = "";
-		if (path.contains("://")){
+		if (path.has_prefix("polo://")){
+
+			// virtual folders: recent, starred, saved searches
+			string kind = path.substring(7, path.length - 7);
+			string id = "";
+
+			if (kind.has_suffix("/")){
+				kind = kind.substring(0, kind.length - 1);
+			}
+
+			int slash = kind.index_of("/");
+			if (slash >= 0){
+				id = kind.substring(slash + 1, kind.length - slash - 1);
+				kind = kind.substring(0, slash);
+			}
+
+			var vitem = new FileItemVirtual(kind, id);
+			return set_view_item(vitem, update_history);
+		}
+		else if (path.contains("://")){
 			log_debug("path is uri");
 			var file = File.new_for_uri(path);
 			if (file.query_exists() && (file.get_path() != null)){
@@ -2194,7 +2250,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			current_item.query_file_system_info();
 		}
 
-		if ((current_item is FileItemCloud) || (current_item is FileItemArchive) || current_item.is_remote){
+		if ((current_item is FileItemCloud) || (current_item is FileItemArchive) || (current_item is FileItemVirtual) || current_item.is_remote){
 			current_location_is_virtual = true;
 		}
 		else{
@@ -2208,6 +2264,14 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			history_add(item);
 			history_reset();
 		}
+
+		// remember folders for the Recent virtual folder
+		if (item.is_local && !item.is_trash && !(item is FileItemArchive) && !(item is FileItemCloud) && !(item is FileItemVirtual)){
+			if (item.file_path.length > 0){ App.record_recent(item.file_path); }
+		}
+
+		// apply the folder's remembered view mode and sort order (Nautilus/Dolphin style)
+		apply_folder_view_settings();
 
 		pane.messages.clear();
 		
@@ -2245,6 +2309,55 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		else{
 			set_columns(App.selected_columns);
 		}
+	}
+
+	// per-folder view memory ----------------------------------
+
+	/* Remembered per folder: "view_mode|sort_column_index|sort_desc" stored in
+	 * App.folder_view_settings. Folders not in the map fall back to the global
+	 * view/sort settings. The map is saved with the folder config. */
+
+	private string folder_view_key(){
+		if (current_item == null){ return ""; }
+		if (!current_item.is_local){ return ""; }
+		if (current_item is FileItemArchive || current_item is FileItemCloud || current_item.is_trash){ return ""; }
+		return current_item.file_path;
+	}
+
+	public void save_folder_view_settings(){
+
+		string key = folder_view_key();
+		if (key.length == 0){ return; }
+
+		string value = "%d|%d|%s".printf((int) view_mode_user, sort_column_index, sort_column_desc ? "1" : "0");
+
+		if (App.folder_view_settings.has_key(key) && (App.folder_view_settings[key] == value)){ return; }
+
+		App.folder_view_settings[key] = value;
+		App.save_folder_selections();
+	}
+
+	private void apply_folder_view_settings(){
+
+		string key = folder_view_key();
+		if (key.length == 0){ return; }
+
+		if (!App.folder_view_settings.has_key(key)){ return; }
+
+		var parts = App.folder_view_settings[key].split("|");
+		if (parts.length < 3){ return; }
+
+		int mode = int.parse(parts[0]);
+		int col = int.parse(parts[1]);
+		bool desc = (parts[2] == "1");
+
+		if ((mode == ViewMode.LIST) || (mode == ViewMode.ICONS) || (mode == ViewMode.TILES) || (mode == ViewMode.MEDIA)){
+			view_mode = (ViewMode) mode;
+			view_mode_user = (ViewMode) mode;
+		}
+
+		sort_column_index = col;
+		sort_column_desc = desc;
 	}
 	
 	// refresh  ---------------------------------------
@@ -2319,7 +2432,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		// Text/pixbuf/scale columns are bound directly to cell renderers with
 		// add_attribute(), so GTK reads formatted values from the model instead of
 		// invoking a per-row callback on every repaint.
-		Type[] types = new Type[37];
+		Type[] types = new Type[38];
 		for (int i = 0; i < types.length; i++){
 			types[i] = typeof(string);
 		}
@@ -2576,6 +2689,9 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			}
 		}
 		else{
+			if (item.is_local && !item.is_trash){
+				GitHelper.index_folder(item.file_path);
+			}
 			item.query_children(1, false);
 		}
 
@@ -2900,6 +3016,12 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			dummy ? "" : (item.symlink_target.length == 0 ? "--" : item.symlink_target));
 		store.set(iter, FileViewColumn.LV_ORIGINAL,
 			dummy ? "" : (item.trash_original_path.length == 0 ? "--" : item.trash_original_path));
+		string git_txt = "";
+		if (!dummy && item.is_local && !item.is_trash && !(item is FileItemVirtual)){
+			git_txt = GitHelper.get_status(item.file_path);
+		}
+		store.set(iter, FileViewColumn.LV_GIT, git_txt);
+
 		store.set(iter, FileViewColumn.LV_SPACER, "");
 
 		// indicator pixbuf (symlink / broken symlink)
@@ -3055,14 +3177,11 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		}
 
 		if (filter_pattern.length > 0){
-			if (filter_pattern_match_start && item.file_name.down().has_prefix(filter_pattern) && display){
-				display = true;
-			}
-			else if (!filter_pattern_match_start && item.file_name.down().contains(filter_pattern) && display){
-				display = true;
-			}
-			else{
-				display = false;
+			if (!filter_pattern_error){
+				if (!PatternMatcher.matches(filter_pattern, item.file_name, filter_pattern_match_start,
+					filter_is_regex, filter_is_glob, filter_regex)){
+					display = false;
+				}
 			}
 		}
 
@@ -3091,11 +3210,20 @@ public class FileViewList : Gtk.Box, IFileViewList {
 	public void filter(string pattern, bool pattern_match_start){
 		filter_pattern = pattern;
 		filter_pattern_match_start = pattern_match_start;
+
+		string error;
+		filter_regex = PatternMatcher.compile(pattern, out filter_is_regex, out filter_is_glob, out error);
+		filter_pattern_error = (error.length > 0);
+
 		refilter();
 	}
 
 	public void clear_filter(){
 		filter_pattern = "";
+		filter_regex = null;
+		filter_is_regex = false;
+		filter_is_glob = false;
+		filter_pattern_error = false;
 		refilter();
 	}
 
@@ -4526,9 +4654,24 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 		log_debug("action.trash()");
 
+		var trashed_paths = new ArrayList<string>();
+		foreach (var item in selected_items){
+			if (item.is_local && !item.is_trash){ trashed_paths.add(item.file_path); }
+		}
+
 		var action = new ProgressPanelFileTask(pane, selected_items, FileActionType.TRASH);
 		action.set_source(current_item);
 		pane.file_operations.add(action);
+
+		// record the operation for Undo once the trash task completes
+		action.task.complete.connect(() => {
+			ArrayList<string> gone = new ArrayList<string>();
+			foreach (var p in trashed_paths){
+				if (!file_exists(p)){ gone.add(p); }
+			}
+			if (gone.size > 0){ App.undo.push_trash(gone); }
+		});
+
 		action.execute();
 	}
 
@@ -4686,6 +4829,76 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		tab.pane.view_duplicates.find(selected_items);
 	}
 
+	public void open_search(){
+		log_debug("action.open_search()");
+		var dlg = new SearchWindow(pane);
+		dlg.show_all();
+	}
+
+	public void open_folder_sync(){
+		log_debug("action.open_folder_sync()");
+		var dlg = new FolderSyncWindow(pane);
+		dlg.show_all();
+	}
+
+	public void run_custom_action(CustomAction action){
+
+		log_debug("action.run_custom_action(): %s".printf(action.name));
+
+		var selected_items = get_selected_items();
+		if (selected_items.size == 0){ return; }
+
+		string current_dir = (current_item != null) ? current_item.file_path : "";
+
+		string[] argv = action.build_command(selected_items, current_dir);
+		string cmd = argv[2];
+
+		log_debug("custom action command: %s".printf(cmd));
+
+		// run in the background (through a small shell script) so the GUI stays responsive
+		string script = "#!/bin/bash\ncd '%s'\n%s\n".printf(
+			escape_single_quote(current_dir.length > 0 ? current_dir : Environment.get_home_dir()), cmd);
+
+		exec_script_async(script);
+	}
+
+	public void toggle_star_selected(){
+
+		var selected_items = get_selected_items();
+		if (selected_items.size == 0){
+			if (current_item != null && current_item.is_local){ App.toggle_star(current_item.file_path); }
+			return;
+		}
+
+		log_debug("action.toggle_star_selected()");
+
+		// if every selected item is already starred, unstar them all; else star them all
+		bool all_starred = true;
+		foreach(var item in selected_items){
+			if (!App.is_starred(item.file_path)){ all_starred = false; break; }
+		}
+
+		foreach(var item in selected_items){
+			bool starred = App.is_starred(item.file_path);
+			if (all_starred ? starred : !starred){
+				App.toggle_star(item.file_path);
+			}
+		}
+	}
+
+	public bool any_selected_starred(){
+
+		var selected_items = get_selected_items();
+		if (selected_items.size == 0){
+			return (current_item != null) && (current_item.file_path.length > 0) && App.is_starred(current_item.file_path);
+		}
+
+		foreach(var item in selected_items){
+			if (App.is_starred(item.file_path)){ return true; }
+		}
+		return false;
+	}
+
 	private bool try_rename_item(FileItem item, string new_name){
 
 		string file_path_new = path_combine(item.file_location, new_name);
@@ -4707,6 +4920,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			else{
 				bool ok = file_rename(item.file_path, new_name, window);
 				if (ok){
+					App.undo.push_rename(item.file_path, file_path_new, _("Rename"));
 					item.file_path = file_path_new;
 					return true;
 				}
@@ -4850,6 +5064,18 @@ public class FileViewList : Gtk.Box, IFileViewList {
 	public void open_terminal(bool sudo_mode = false){
 		log_debug("action.open_terminal()");
 		open_terminal_window("", current_item.file_path, "", sudo_mode);
+	}
+
+	public void open_terminal_as_root(){
+		log_debug("action.open_terminal_as_root()");
+
+		string dir = current_item.file_path;
+		var selected = get_selected_items();
+		if ((selected.size == 1) && selected[0].is_directory){
+			dir = selected[0].file_path;
+		}
+
+		open_terminal_window("", dir, "", true);
 	}
 
 	public void run_in_terminal(){
@@ -6021,7 +6247,8 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			return  (current_item != null)
 				&& !current_item.is_trash
 				&& !(current_item is FileItemArchive)
-				&& !(current_item is FileItemCloud);
+				&& !(current_item is FileItemCloud)
+				&& !(current_item is FileItemVirtual);
 		}
 	}
 
@@ -6441,5 +6668,6 @@ public enum FileViewColumn{
 	LV_DELETED = 33,
 	LV_INDICATOR = 34,
 	LV_SCALE = 35,
-	LV_SPACER = 36
+	LV_SPACER = 36,
+	LV_GIT = 37
 }

@@ -31,6 +31,15 @@ Polo is a modern, light-weight file manager for Linux with support for multiple 
 - **Bulk Rename** - Rename multiple files at once with find/replace (plain or regular expression), case changes, numbering and extension changes, with a live preview and conflict detection.
 - **Quick Look** - Press Space to preview the selected file or folder: images, text and code, the first page of PDF files, media thumbnails and folder contents. Arrow keys browse the folder.
 - **Find Duplicates** - Find files with identical content among the selected files and folders (size grouping, then MD5 confirmation), with one-click move to trash or delete of the extra copies.
+- **Recent & Starred** - Sidebar places listing recently visited folders and files you starred; Star/Remove Star in the context menu.
+- **Search & Saved Searches** - Search files under a folder by name (plain text, `*`/`?` wildcards or `/regex/`) or by content, with results in a virtual folder; searches can be saved and reopened from Tools > Saved Searches (Ctrl+F).
+- **Undo & Redo** - Undo/redo (Ctrl+Z / Ctrl+Shift+Z) for renames and moves to trash.
+- **Custom Actions** - User-defined commands in `~/.local/share/polo/actions/*.action` appear in the context menu "Custom Actions" submenu.
+- **Folder Synchronize** - Compare two folders (current and opposite pane) with rsync and sync the chosen direction, optionally mirroring (delete extra files).
+- **Git Status** - A Git column shows the working tree status (M, A, D, R, ?, U) of files inside a git repository.
+- **Per-folder View** - View mode and sort order are remembered for each folder.
+- **Terminal as Root** - Open a root terminal in a folder from its context menu.
+- **Patterns** - The select/filter bar accepts `*`/`?` wildcards and `/regex/` patterns.
 
 ## Screenshots
 

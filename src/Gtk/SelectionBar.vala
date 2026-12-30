@@ -109,7 +109,7 @@ public class SelectionBar : Gtk.Box {
 		txt.margin = 0;
 		hbox.add(txt);
 
-		txt.placeholder_text = _("Enter pattern for selecting or filtering items in view");
+		txt.placeholder_text = _("Enter pattern for selecting or filtering items in view (use * ? wildcards or /regex/)");
 
 		txt_pattern = txt;
 
@@ -300,14 +300,22 @@ public class SelectionBar : Gtk.Box {
 
 		view.clear_selections();
 
-		if (txt_pattern.text.length == 0){ return; }
-			
+		string pattern = txt_pattern.text;
+		if (pattern.length == 0){ return; }
+
+		// supports plain text, globs (*, ?) and /regex/ flags
+		string error;
+		bool is_re, is_glob;
+		Regex? rx = PatternMatcher.compile(pattern, out is_re, out is_glob, out error);
+
+		if ((error.length > 0) && is_re){
+			// invalid expression: nothing selected, keep the typed pattern
+			return;
+		}
+
 		var list = new Gee.ArrayList<string>();
 		foreach(var item in view.current_item.children.values){
-			if (chk_match_start.active && item.file_name.down().has_prefix(txt_pattern.text)){
-				list.add(item.file_path);
-			}
-			else if (!chk_match_start.active && item.file_name.down().contains(txt_pattern.text)){
+			if (PatternMatcher.matches(pattern, item.file_name, chk_match_start.active, is_re, is_glob, rx)){
 				list.add(item.file_path);
 			}
 		}

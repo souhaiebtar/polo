@@ -362,6 +362,14 @@ public class FileViewPane : Gtk.Box {
 
 		gtk_hide(statusbar);
 	}
+
+	public void open_virtual_search(string id){
+		view.set_view_item(new FileItemVirtual("search", id));
+	}
+
+	public void open_virtual_search_results(string root, string pattern, bool content){
+		view.set_view_item(FileItemVirtual.for_search(root, pattern, content));
+	}
 	
 	// helpers
 

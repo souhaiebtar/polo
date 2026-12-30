@@ -345,6 +345,8 @@ public class Sidebar : Gtk.Box {
 					add_bookmark(new GtkBookmark("file://" + App.user_dirs.user_videos, _("Videos")));
 					add_bookmark(new GtkBookmark("file://" + App.user_dirs.user_desktop, _("Desktop")));
 					add_bookmark(new GtkBookmark("file://" + App.user_dirs.user_public, _("Public")));
+					add_bookmark(new GtkBookmark("polo://recent/", _("Recent")));
+					add_bookmark(new GtkBookmark("polo://starred/", _("Starred")));
 					add_bookmark(new GtkBookmark("trash:///", _("Trash") + " (%s)".printf(format_file_size(App.trashcan.trash_can_size))));
 				
 					foreach(var mount in GvfsMounts.get_mounts(App.user_id)){

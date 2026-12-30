@@ -206,10 +206,25 @@ public class GtkBookmark : GLib.Object {
 	// instance methods
 
 	public bool exists(){
+
+		// virtual Polo folders (polo://recent/, polo://starred/, polo://search/...)
+		// have no file behind them: they always exist
+		if (uri.has_prefix("polo://")){ return true; }
+
 		return uri_exists(uri);
 	}
 
 	public Gdk.Pixbuf? get_icon(int icon_size = 16){
+
+		if (uri.has_prefix("polo://")){
+			if (uri.has_prefix("polo://recent")){
+				return IconManager.lookup("document-open-recent", icon_size);
+			}
+			if (uri.has_prefix("polo://starred")){
+				return IconManager.lookup("starred", icon_size);
+			}
+			return IconManager.lookup("system-search", icon_size);
+		}
 
 		if (exists()){
 

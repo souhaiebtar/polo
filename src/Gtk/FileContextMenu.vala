@@ -133,6 +133,10 @@ public class FileContextMenu : Gtk.Menu {
 
 		add_quick_look(this, sg_icon, sg_label);
 
+		add_star(this, sg_icon, sg_label);
+
+		add_search_here(this, sg_icon, sg_label);
+
 		add_trash(this, sg_icon, sg_label);
 
 		add_delete(this, sg_icon, sg_label);
@@ -156,6 +160,8 @@ public class FileContextMenu : Gtk.Menu {
 		add_iso_actions(this, sg_icon, sg_label);
 
 		add_checksum_actions(this, sg_icon, sg_label);
+
+		add_custom_actions(this, sg_icon, sg_label);
 
 		add_find_duplicates(this, sg_icon, sg_label);
 
@@ -275,6 +281,8 @@ public class FileContextMenu : Gtk.Menu {
 		add_open_new_window(sub_menu, sg_icon, sg_label);
 
 		add_open_new_admin_window(sub_menu, sg_icon, sg_label);
+
+		add_open_terminal_root(sub_menu, sg_icon, sg_label);
 
 		gtk_menu_add_separator(sub_menu);
 		
@@ -586,6 +594,27 @@ public class FileContextMenu : Gtk.Menu {
 
 		menu_item.activate.connect (() => {
 			view.open_in_admin_window();
+		});
+
+		menu_item.sensitive = true;
+	}
+
+	private void add_open_terminal_root(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_open_terminal_root()");
+
+		if ((selected_items.size == 0) || (selected_items[0].file_type != FileType.DIRECTORY)){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Terminal as Root"),
+			_("Open a root terminal in the selected folder"),
+			IconManager.lookup_image("terminal-symbolic", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			view.open_terminal_as_root();
 		});
 
 		menu_item.sensitive = true;
@@ -1025,6 +1054,52 @@ public class FileContextMenu : Gtk.Menu {
 		menu_item.activate.connect (() => {
 			log_debug("file_context_menu.find_duplicates()");
 			view.find_duplicates();
+		});
+
+		menu_item.sensitive = true;
+	}
+
+	private void add_star(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_star()");
+
+		if ((selected_items.size == 0) && (selected_item == null)){ return; }
+
+		bool starred = view.any_selected_starred();
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			starred ? _("Remove Star") : _("Star"),
+			_("Add to the Starred folder"),
+			IconManager.lookup_image("starred-symbolic,starred", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			log_debug("file_context_menu.toggle_star()");
+			view.toggle_star_selected();
+		});
+
+		menu_item.sensitive = true;
+	}
+
+	private void add_search_here(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_search_here()");
+
+		if (!view.is_normal_directory){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Search..."),
+			_("Search files under this folder by name or content"),
+			IconManager.lookup_image("system-search", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			log_debug("file_context_menu.open_search()");
+			view.open_search();
 		});
 
 		menu_item.sensitive = true;
@@ -1982,6 +2057,59 @@ public class FileContextMenu : Gtk.Menu {
 	}
 
 	
+	private void add_custom_actions(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_custom_actions()");
+
+		if (selected_items.size == 0){ return; }
+
+		var actions = CustomActions.load();
+
+		if (actions.size == 0){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Custom Actions"),
+			_("Run a user defined command on the selected items"),
+			IconManager.lookup_image("system-run", 16),
+			sg_icon,
+			sg_label);
+
+		var sub_menu = new Gtk.Menu();
+		sub_menu.reserve_toggle_size = false;
+		menu_item.submenu = sub_menu;
+
+		var sg_icon_sub = new Gtk.SizeGroup(SizeGroupMode.HORIZONTAL);
+		var sg_label_sub = new Gtk.SizeGroup(SizeGroupMode.HORIZONTAL);
+
+		int added = 0;
+
+		foreach (var action in actions){
+			if (!action.matches(selected_items)){ continue; }
+
+			var item = gtk_menu_add_item(
+				sub_menu,
+				action.name,
+				action.command,
+				null,
+				sg_icon_sub,
+				sg_label_sub);
+
+			item.activate.connect (() => {
+				view.run_custom_action(action);
+			});
+
+			added++;
+		}
+
+		if (added == 0){
+			menu.remove(menu_item);
+		}
+		else{
+			sub_menu.show_all();
+		}
+	}
+
 	private void add_checksum_actions(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
 
 		if (!App.show_context_menu_checksum) { return; }

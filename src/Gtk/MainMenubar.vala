@@ -486,6 +486,12 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		var submenu = new Gtk.Menu();
 		menu_item.set_submenu(submenu);
 		
+		add_undo(submenu);
+
+		add_redo(submenu);
+
+		gtk_menu_add_separator(submenu);
+
 		add_cut(submenu);
 		
 		add_copy(submenu);
@@ -513,6 +519,108 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		gtk_menu_add_separator(submenu);
 		
 		add_settings(submenu);
+	}
+
+	private void add_undo(Gtk.Menu submenu){
+
+		var item = new Gtk.MenuItem.with_label (_("Undo"));
+		submenu.add(item);
+
+		item.activate.connect (() => {
+			App.undo.undo();
+			if (pane != null){
+				pane.view.refresh(true, false);
+			}
+		});
+
+		string key = "<Control>z";
+
+		App.undo.changed.connect(() => {
+			string label = App.undo.undo_label();
+			item.sensitive = App.undo.can_undo();
+			item.set_tooltip_text((label.length > 0) ? _("Undo") + ": " + label : _("Nothing to undo"));
+		});
+
+		context_normal.connect(()=>{
+			item.sensitive = App.undo.can_undo();
+			add_action_accel(item, key);
+		});
+
+		context_cloud.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_trash.connect(()=>{
+			item.sensitive = App.undo.can_undo();
+		});
+
+		context_archive.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_term.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_edit.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_none.connect(()=>{
+			item.sensitive = false;
+			remove_action_accel(item, key);
+		});
+	}
+
+	private void add_redo(Gtk.Menu submenu){
+
+		var item = new Gtk.MenuItem.with_label (_("Redo"));
+		submenu.add(item);
+
+		item.activate.connect (() => {
+			App.undo.redo();
+			if (pane != null){
+				pane.view.refresh(true, false);
+			}
+		});
+
+		string key = "<Control><Shift>z";
+
+		App.undo.changed.connect(() => {
+			string label = App.undo.redo_label();
+			item.sensitive = App.undo.can_redo();
+			item.set_tooltip_text((label.length > 0) ? _("Redo") + ": " + label : _("Nothing to redo"));
+		});
+
+		context_normal.connect(()=>{
+			item.sensitive = App.undo.can_redo();
+			add_action_accel(item, key);
+		});
+
+		context_cloud.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_trash.connect(()=>{
+			item.sensitive = App.undo.can_redo();
+		});
+
+		context_archive.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_term.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_edit.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_none.connect(()=>{
+			item.sensitive = false;
+			remove_action_accel(item, key);
+		});
 	}
 
 	private void add_cut(Gtk.Menu submenu){
@@ -1885,6 +1993,16 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 
 		add_show_quarantined_files(submenu);
 
+		gtk_menu_add_separator(submenu);
+
+		add_tool_search(submenu);
+
+		add_saved_searches(submenu);
+
+		add_folder_sync(submenu);
+
+		gtk_menu_add_separator(submenu);
+
 		add_test_action(submenu);
 
 		add_test_action2(submenu);
@@ -2020,6 +2138,123 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 			tab.pane.show_clamav_view("list");
 			tab.pane.view_clamav.show_quarantined(false);
 		});
+	}
+
+	private void add_tool_search(Gtk.Menu menu){
+
+		var item = new Gtk.MenuItem.with_label (_("Search..."));
+		item.set_tooltip_text(_("Search files under the current folder by name or content"));
+		menu.add(item);
+
+		item.activate.connect (() => {
+			if (view != null){ view.open_search(); }
+		});
+
+		string key = "<Control>f";
+
+		context_normal.connect(()=>{
+			item.sensitive = true;
+			add_action_accel(item, key);
+		});
+
+		context_cloud.connect(()=>{
+			item.sensitive = true;
+		});
+
+		context_trash.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_archive.connect(()=>{
+			item.sensitive = true;
+		});
+
+		context_term.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_edit.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_none.connect(()=>{
+			item.sensitive = false;
+			remove_action_accel(item, key);
+		});
+	}
+
+	private void add_saved_searches(Gtk.Menu menu){
+
+		var item = new Gtk.MenuItem.with_label (_("Saved Searches"));
+		item.set_tooltip_text(_("Open a saved search"));
+		menu.add(item);
+
+		var submenu = new Gtk.Menu();
+		item.set_submenu(submenu);
+
+		populate_saved_searches(submenu);
+
+		// searches can be added while the app runs: rebuild when the menu shows
+		submenu.show.connect(() => {
+			populate_saved_searches(submenu);
+		});
+	}
+
+	private void populate_saved_searches(Gtk.Menu submenu){
+
+		var children = submenu.get_children();
+		foreach (var w in children){ submenu.remove(w); }
+
+		if (App.saved_searches.size == 0){
+			var none = new Gtk.MenuItem.with_label (_("(none)"));
+			none.sensitive = false;
+			submenu.add(none);
+		}
+		else{
+			foreach(var id in App.saved_searches.keys){
+				string name = App.saved_search_name(id);
+				var mi = new Gtk.MenuItem.with_label (name);
+				mi.activate.connect (() => {
+					if (pane != null){
+						var tab = panel.add_tab(false);
+						tab.select_tab();
+						tab.pane.open_virtual_search(id);
+					}
+				});
+				submenu.add(mi);
+			}
+
+			gtk_menu_add_separator(submenu);
+
+			var mi_remove = new Gtk.MenuItem.with_label (_("Remove all saved searches"));
+			mi_remove.activate.connect (() => {
+				var ids = new Gee.ArrayList<string>();
+				foreach(var id in App.saved_searches.keys){ ids.add(id); }
+				foreach(var id in ids){ App.remove_saved_search(id); }
+			});
+			submenu.add(mi_remove);
+		}
+
+		submenu.show_all();
+	}
+
+	private void add_folder_sync(Gtk.Menu menu){
+
+		var item = new Gtk.MenuItem.with_label (_("Synchronize Folders..."));
+		item.set_tooltip_text(_("Compare and synchronize two folders (current and opposite pane)"));
+		menu.add(item);
+
+		item.activate.connect (() => {
+			if (view != null){ view.open_folder_sync(); }
+		});
+
+		context_normal.connect(()=>{ item.sensitive = true; });
+		context_cloud.connect(()=>{ item.sensitive = false; });
+		context_trash.connect(()=>{ item.sensitive = false; });
+		context_archive.connect(()=>{ item.sensitive = false; });
+		context_term.connect(()=>{ item.sensitive = false; });
+		context_edit.connect(()=>{ item.sensitive = false; });
+		context_none.connect(()=>{ item.sensitive = false; });
 	}
 
 	private void add_external_tools(Gtk.Menu menu){

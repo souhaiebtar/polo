@@ -447,7 +447,8 @@ public class BulkRenameDialog : Gtk.Dialog {
 		}
 
 		// phase 2: temp name -> final name
-		int renamed = 0;
+		var changed_pairs = new ArrayList<UndoPair>();
+
 		foreach(int i in moving){
 			var item = items[i];
 			string final_path = path_combine(item.file_location, new_names[i]);
@@ -457,8 +458,15 @@ public class BulkRenameDialog : Gtk.Dialog {
 				print_error(_("Failed to rename") + ": " + final_path);
 			}
 			else{
-				renamed++;
+				var pair = new UndoPair();
+				pair.from = item.file_path;
+				pair.to = final_path;
+				changed_pairs.add(pair);
 			}
+		}
+
+		if (changed_pairs.size > 0){
+			App.undo.push_renames(changed_pairs);
 		}
 
 		// refresh the view so renamed items are listed and selected

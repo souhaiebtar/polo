@@ -76,7 +76,7 @@ public class Main : GLib.Object {
 	public static string REQUIRED_COLUMNS = "name,indicator,spacer";
 	public static string REQUIRED_COLUMNS_END = "spacer";
 	public static string DEFAULT_COLUMNS = "name,indicator,size,modified,filetype,spacer";
-	public static string DEFAULT_COLUMN_ORDER = "name,indicator,size,modified,filetype,permissions,user,group,access,mimetype,symlink_target,original_path,deletion_date,compressed,md5,spacer";
+	public static string DEFAULT_COLUMN_ORDER = "name,indicator,size,modified,filetype,permissions,user,group,access,mimetype,symlink_target,original_path,deletion_date,compressed,md5,git,spacer";
 
 	public static int SESSION_FORMAT_VERSION = 1;
 	public static int APP_CONFIG_FORMAT_VERSION = 1;
@@ -303,6 +303,16 @@ public class Main : GLib.Object {
 	
 	public Gee.ArrayList<string> mediaview_exclude = new Gee.ArrayList<string>();
 	public Gee.ArrayList<string> mediaview_include = new Gee.ArrayList<string>();
+
+	// per-folder view settings: path -> "view_mode|sort_column_index|sort_desc"
+	public Gee.HashMap<string, string> folder_view_settings = new Gee.HashMap<string, string>();
+
+	// virtual folder data: recent paths (most recent first), starred paths
+	public Gee.ArrayList<string> recent_paths = new Gee.ArrayList<string>();
+	public Gee.ArrayList<string> starred_paths = new Gee.ArrayList<string>();
+	// saved searches: id -> "name|root|pattern|content"
+	public Gee.HashMap<string, string> saved_searches = new Gee.HashMap<string, string>();
+	private const int RECENT_MAX = 100;
 	
 	public string status_line = "";
 	public int64 progress_count;
@@ -311,6 +321,7 @@ public class Main : GLib.Object {
 	public MainWindow main_window = null;
 
 	public TrashCan trashcan;
+	public UndoManager undo = new UndoManager();
 
 	public RCloneClient rclone;
 
@@ -1123,6 +1134,26 @@ public class Main : GLib.Object {
 		}
 		config.set_array_member("mediaview_exclude", excluded);
 
+		var folder_views = new Json.Object();
+		foreach(var path in folder_view_settings.keys){
+			folder_views.set_string_member(path, folder_view_settings[path]);
+		}
+		config.set_object_member("folder_views", folder_views);
+
+		var recent = new Json.Array();
+		foreach(var path in recent_paths){ recent.add_string_element(path); }
+		config.set_array_member("recent_paths", recent);
+
+		var starred = new Json.Array();
+		foreach(var path in starred_paths){ starred.add_string_element(path); }
+		config.set_array_member("starred_paths", starred);
+
+		var searches = new Json.Object();
+		foreach(var id in saved_searches.keys){
+			searches.set_string_member(id, saved_searches[id]);
+		}
+		config.set_object_member("saved_searches", searches);
+
 		var json = new Json.Generator();
 		json.pretty = false;
 		var node = new Json.Node(NodeType.OBJECT);
@@ -1170,9 +1201,221 @@ public class Main : GLib.Object {
 
 		mediaview_exclude = json_get_array(config, "mediaview_exclude", mediaview_exclude);
 
+		folder_view_settings.clear();
+		var folder_views = config.get_member("folder_views");
+		if ((folder_views != null) && (folder_views.get_node_type() == Json.NodeType.OBJECT)){
+			var obj = folder_views.get_object();
+			foreach(var key in obj.get_members()){
+				folder_view_settings[key] = obj.get_string_member(key);
+			}
+		}
+
+		recent_paths = json_get_array(config, "recent_paths", recent_paths);
+		starred_paths = json_get_array(config, "starred_paths", starred_paths);
+
+		saved_searches.clear();
+		var searches = config.get_member("saved_searches");
+		if ((searches != null) && (searches.get_node_type() == Json.NodeType.OBJECT)){
+			var obj = searches.get_object();
+			foreach(var key in obj.get_members()){
+				saved_searches[key] = obj.get_string_member(key);
+			}
+		}
+
 		log_debug(_("App config loaded") + ": '%s'".printf(this.app_conf_folders));
 
 		set_numeric_locale(""); // reset numeric locale
+	}
+
+	// virtual folder data ---------------------------------------
+
+	public void record_recent(string path){
+
+		if ((path == null) || (path.length == 0)){ return; }
+		if (!file_exists(path)){ return; }
+		if (path.has_prefix("polo://") || path.has_prefix("trash://")){ return; }
+
+		int index = recent_paths.index_of(path);
+		if (index >= 0){
+			if (index == 0){ return; } // already the most recent
+			recent_paths.remove_at(index);
+		}
+		recent_paths.insert(0, path);
+
+		while (recent_paths.size > RECENT_MAX){
+			recent_paths.remove_at(recent_paths.size - 1);
+		}
+
+		save_folder_selections_delayed();
+	}
+
+	private uint tmr_save_folders = 0;
+
+	/* Debounced save for the folder config: navigation updates the recent list
+	 * often, and writing the JSON file on every step is wasted work. */
+
+	public void save_folder_selections_delayed(){
+		if (tmr_save_folders > 0){ return; } // a save is already scheduled
+		tmr_save_folders = Timeout.add(1500, () => {
+			tmr_save_folders = 0;
+			save_folder_selections();
+			return false;
+		});
+	}
+
+	public bool is_starred(string path){
+		return starred_paths.contains(path);
+	}
+
+	public void toggle_star(string path){
+
+		if ((path == null) || (path.length == 0)){ return; }
+
+		int index = starred_paths.index_of(path);
+		if (index >= 0){
+			starred_paths.remove_at(index);
+		}
+		else{
+			starred_paths.add(path);
+		}
+
+		save_folder_selections();
+	}
+
+	public string save_search(string name, string root, string pattern, bool content){
+
+		string id = Checksum.compute_for_string(ChecksumType.MD5, name + root + pattern + (content ? "1" : "0")).substring(0, 8);
+		saved_searches[id] = "%s|%s|%s|%s".printf(name, root, pattern, content ? "1" : "0");
+		save_folder_selections();
+		return id;
+	}
+
+	public void remove_saved_search(string id){
+		if (saved_searches.has_key(id)){
+			saved_searches.unset(id);
+			save_folder_selections();
+		}
+	}
+
+	public string saved_search_name(string id){
+		if (!saved_searches.has_key(id)){ return ""; }
+		var parts = saved_searches[id].split("|");
+		return (parts.length > 0) ? parts[0] : "";
+	}
+
+	/* Runs a saved search and returns the matching paths. Pattern matching uses
+	 * PatternMatcher (plain, glob or /regex/); when content is true the files
+	 * are also searched for the pattern text. */
+
+	public ArrayList<string> run_saved_search(string id){
+
+		var results = new ArrayList<string>();
+
+		if (!saved_searches.has_key(id)){ return results; }
+
+		var parts = saved_searches[id].split("|");
+		if (parts.length < 4){ return results; }
+
+		string root = parts[1];
+		string pattern = parts[2];
+		bool content = (parts[3] == "1");
+
+		return search_files(root, pattern, content);
+	}
+
+	/* Recursive search under root: name matches pattern (PatternMatcher) or,
+	 * when content is true, files whose text contains the literal pattern.
+	 * Skips hidden folders and unreadable files; caps the result count. */
+
+	public ArrayList<string> search_files(string root, string pattern, bool content){
+
+		var results = new ArrayList<string>();
+
+		if (!dir_exists(root)){ return results; }
+
+		string error;
+		bool is_re, is_glob;
+		Regex? rx = PatternMatcher.compile(pattern, out is_re, out is_glob, out error);
+
+		if ((error.length > 0) && is_re){ return results; }
+
+		string content_lower = pattern.down();
+		var stack = new ArrayList<string>();
+		stack.add(root);
+
+		int visited = 0;
+		const int MAX_VISITED = 200000;
+		const int MAX_RESULTS = 5000;
+
+		while ((stack.size > 0) && (results.size < MAX_RESULTS) && (visited < MAX_VISITED)){
+
+			string dir = stack.remove_at(stack.size - 1);
+			visited++;
+
+			try {
+				var folder = File.new_for_path(dir);
+				var enumerator = folder.enumerate_children("standard::name,standard::type,standard::is-symlink",
+					FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
+				FileInfo? info;
+
+				while ((info = enumerator.next_file()) != null){
+
+					string name = info.get_name();
+					if (name.has_prefix(".")){ continue; }
+
+					string full = path_combine(dir, name);
+
+					if (info.get_file_type() == FileType.DIRECTORY){
+						stack.add(full);
+						continue;
+					}
+
+					bool name_match = PatternMatcher.matches(pattern, name, false, is_re, is_glob, rx);
+
+					if (name_match){
+						results.add(full);
+						if (results.size >= MAX_RESULTS){ break; }
+					}
+					else if (content){
+						if (file_contains_text(full, content_lower)){
+							results.add(full);
+							if (results.size >= MAX_RESULTS){ break; }
+						}
+					}
+				}
+			}
+			catch (Error e){
+				// unreadable directory; skip
+			}
+		}
+
+		return results;
+	}
+
+	/* Case-insensitive substring check over the first 1 MB of a text file. */
+
+	private bool file_contains_text(string path, string needle){
+
+		if (needle.length == 0){ return false; }
+
+		try {
+			var f = File.new_for_path(path);
+			var info = f.query_info("standard::size", FileQueryInfoFlags.NONE);
+			if (info.get_size() > (1024 * 1024)){ return false; }
+
+			uint8[] data;
+			if (!f.load_contents(null, out data, null)){ return false; }
+
+			for (int i = 0; i < data.length; i++){
+				if (data[i] == 0){ return false; } // binary
+			}
+
+			string text = ((string) data).down();
+			return text.contains(needle);
+		}
+		catch (Error e){
+			return false;
+		}
 	}
 
 
