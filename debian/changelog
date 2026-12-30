@@ -1,3 +1,9 @@
+polo-file-manager (18.8.12) trixie; urgency=medium
+
+  * docs: credit fork maintainer, link fork repo, reference original project
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Wed, 30 Dec 2026 15:13:09 +0000
+
 polo-file-manager (18.8.11) trixie; urgency=medium
 
   * perf: single-pass directory enumeration, model-bound columns, in-place
