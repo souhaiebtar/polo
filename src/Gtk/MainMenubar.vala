@@ -502,6 +502,8 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		
 		add_rename(submenu);
 
+		add_bulk_rename(submenu);
+
 		gtk_menu_add_separator(submenu);
 		
 		add_select_all(submenu);
@@ -776,6 +778,45 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		context_none.connect(()=>{
 			item.sensitive = false;
 			remove_action_accel(item, key);
+		});
+	}
+
+	private void add_bulk_rename(Gtk.Menu submenu){
+
+		var item = new Gtk.MenuItem.with_label (_("Bulk Rename..."));
+		item.set_tooltip_text(_("Rename selected items with find/replace, numbering and case changes"));
+		submenu.add(item);
+
+		item.activate.connect (() => {
+			if (view != null){ view.bulk_rename(); }
+		});
+
+		context_normal.connect(()=>{
+			item.sensitive = true;
+		});
+
+		context_cloud.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_trash.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_archive.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_term.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_edit.connect(()=>{
+			item.sensitive = false;
+		});
+
+		context_none.connect(()=>{
+			item.sensitive = false;
 		});
 	}
 

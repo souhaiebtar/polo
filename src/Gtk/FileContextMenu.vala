@@ -129,6 +129,10 @@ public class FileContextMenu : Gtk.Menu {
 
 		add_rename(this, sg_icon, sg_label);
 
+		add_bulk_rename(this, sg_icon, sg_label);
+
+		add_quick_look(this, sg_icon, sg_label);
+
 		add_trash(this, sg_icon, sg_label);
 
 		add_delete(this, sg_icon, sg_label);
@@ -152,6 +156,8 @@ public class FileContextMenu : Gtk.Menu {
 		add_iso_actions(this, sg_icon, sg_label);
 
 		add_checksum_actions(this, sg_icon, sg_label);
+
+		add_find_duplicates(this, sg_icon, sg_label);
 
 		add_pdf_actions(this, sg_icon, sg_label);
 
@@ -955,6 +961,73 @@ public class FileContextMenu : Gtk.Menu {
 		});
 
 		menu_item.sensitive = (selected_items.size == 1) && selected_item.can_rename;
+	}
+
+	private void add_bulk_rename(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_bulk_rename()");
+
+		if (selected_items.size == 0){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Bulk Rename..."),
+			_("Rename multiple items with find/replace, numbering and case changes"),
+			IconManager.lookup_image("edit-rename", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			log_debug("file_context_menu.bulk_rename()");
+			view.bulk_rename();
+		});
+
+		menu_item.sensitive = view.can_rename;
+	}
+
+	private void add_quick_look(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_quick_look()");
+
+		if ((selected_items.size == 0) || (selected_item == null) || !selected_item.is_local){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Quick Look"),
+			_("Preview the selected file or folder (Space)"),
+			IconManager.lookup_image("zoom", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			log_debug("file_context_menu.quick_look()");
+			view.quick_look();
+		});
+
+		menu_item.sensitive = true;
+	}
+
+	private void add_find_duplicates(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){
+
+		log_debug("FileContextMenu: add_find_duplicates()");
+
+		if (selected_items.size == 0){ return; }
+		if (!view.is_normal_directory){ return; }
+
+		var menu_item = gtk_menu_add_item(
+			menu,
+			_("Find Duplicates"),
+			_("Find files with identical content in the selected files and folders"),
+			IconManager.lookup_image("hash", 16),
+			sg_icon,
+			sg_label);
+
+		menu_item.activate.connect (() => {
+			log_debug("file_context_menu.find_duplicates()");
+			view.find_duplicates();
+		});
+
+		menu_item.sensitive = true;
 	}
 
 	private void add_trash(Gtk.Menu menu, Gtk.SizeGroup sg_icon, Gtk.SizeGroup sg_label){

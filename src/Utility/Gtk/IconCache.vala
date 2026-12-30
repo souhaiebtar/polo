@@ -29,15 +29,36 @@ public class IconCache : GLib.Object {
 	public Gtk.TreeStore model = null;
 	public FileItem file_item = null;
 
-	private static Gee.HashMap<string,Gdk.Pixbuf> cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+	/* The cache map is created lazily and guarded by a mutex: a static field
+	 * with an initializer on a GLib.Object class is only built by
+	 * class_init(), which never runs when the class is only used through its
+	 * static methods - the map would stay NULL and every access would trip
+	 * Gee's assertions (and corrupt the heap). */
+	private static Gee.HashMap<string,Gdk.Pixbuf>? _cache = null;
+	private static Mutex mutex_cache = Mutex();
 	private static bool enabled = true;
+
+	public static unowned Gee.HashMap<string,Gdk.Pixbuf> get_cache(){
+		if (_cache == null){
+			mutex_cache.lock();
+			if (_cache == null){ _cache = new Gee.HashMap<string,Gdk.Pixbuf>(); }
+			mutex_cache.unlock();
+		}
+		return _cache;
+	}
+
+	private static void reset_cache(){
+		mutex_cache.lock();
+		_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+		mutex_cache.unlock();
+	}
 
 	public static void add(string key, Gdk.Pixbuf pixbuf){
 
 		if (!enabled){ return; }
 
-		if (!cache.has_key(key)){
-			cache[key] = pixbuf;
+		if (!get_cache().has_key(key)){
+			get_cache()[key] = pixbuf;
 		}
 	}
 
@@ -45,9 +66,9 @@ public class IconCache : GLib.Object {
 
 		if (!enabled){ return null; }
 		
-		if (cache.has_key(key)){
+		if (get_cache().has_key(key)){
 			//log_debug("in cache: %s".printf(key));
-			return cache[key];
+			return get_cache()[key];
 		}
 		else{
 			//log_debug("not in cache: %s".printf(key));
@@ -90,12 +111,12 @@ public class IconCache : GLib.Object {
 	
 	public static void enable(){
 		enabled = true;
-		cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+		reset_cache();
 	}
 
 	public static void disable(){
 		enabled = false;
-		cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+		reset_cache();
 	}
 }
 

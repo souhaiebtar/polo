@@ -41,6 +41,7 @@ public class FileViewPane : Gtk.Box {
 	public FileViewList view;
 	public ChecksumBox view_checksum;
 	public ClamScanBox view_clamav;
+	public DuplicateFinderBox view_duplicates;
 	
 	public MediaBar mediabar;
 	public SelectionBar selection_bar;
@@ -342,6 +343,20 @@ public class FileViewPane : Gtk.Box {
 		view.current_item = null;
 		
 		gtk_show(view_clamav);
+
+		gtk_hide(box_pathbar_view);
+
+		gtk_hide(statusbar);
+	}
+
+	public void show_duplicates_view(){
+
+		view_duplicates = new DuplicateFinderBox(tab);
+		this.add(view_duplicates);
+
+		view.current_item = null;
+
+		gtk_show(view_duplicates);
 
 		gtk_hide(box_pathbar_view);
 

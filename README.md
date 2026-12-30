@@ -28,6 +28,9 @@ Polo is a modern, light-weight file manager for Linux with support for multiple 
 - **Image Actions** - Actions in right-click menu: Rotate, Resize, Reduce Quality, Optimize PNG, Convert to other formats, Boot or Reduce Colors, etc.
 - **Checksum & Hashing** - Actions in right-click menu to generate MD5, SHA1, SHA2-256 ad SHA2-512 checksums for file and folders. Double-click on files with  **.md5, .sha1, .sha2, .sha256, .sha512** extensions to verify.
 - **Video Downloads** - Paste URLs from YouTube and other video websites in a folder to download video files. Integrates with youtube-dl utility.
+- **Bulk Rename** - Rename multiple files at once with find/replace (plain or regular expression), case changes, numbering and extension changes, with a live preview and conflict detection.
+- **Quick Look** - Press Space to preview the selected file or folder: images, text and code, the first page of PDF files, media thumbnails and folder contents. Arrow keys browse the folder.
+- **Find Duplicates** - Find files with identical content among the selected files and folders (size grouping, then MD5 confirmation), with one-click move to trash or delete of the extra copies.
 
 ## Screenshots
 

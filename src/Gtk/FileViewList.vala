@@ -1606,6 +1606,15 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			go_back();
 			return false;
 		}
+
+		// Space opens Quick Look for the selected file
+		if (key_name.down() == "space"){
+			if ((current_item != null) && current_item.is_local && !pane.selection_bar.visible){
+				quick_look();
+				return true;
+			}
+			return false;
+		}
 		
 		if (key_name.down().length > 1){
 			return false;
@@ -2856,8 +2865,21 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 		store.set(iter, FileViewColumn.LV_NAME, dummy ? "" : item.display_name);
 		store.set(iter, FileViewColumn.LV_SIZE, item.file_size_formatted);
-		store.set(iter, FileViewColumn.LV_MODIFIED,
-			dummy ? "" : (item.modified == null ? "--" : item.modified.format("%Y-%m-%d %H:%M")));
+		/* Note: a ternary mixing a literal and a method call that returns an
+		 * owned string (DateTime.format) leaves Vala with a dangling
+		 * temporary; the row would show garbage. Compute into locals first. */
+		string modified_txt;
+		if (dummy){ modified_txt = ""; }
+		else if (item.modified == null){ modified_txt = "--"; }
+		else { modified_txt = item.modified.format("%Y-%m-%d %H:%M"); }
+		store.set(iter, FileViewColumn.LV_MODIFIED, modified_txt);
+
+		string deleted_txt;
+		if (dummy){ deleted_txt = ""; }
+		else if (item.trash_deletion_date == null){ deleted_txt = "--"; }
+		else { deleted_txt = item.trash_deletion_date.format("%Y-%m-%d %H:%M"); }
+		store.set(iter, FileViewColumn.LV_DELETED, deleted_txt);
+
 		store.set(iter, FileViewColumn.LV_COMPRESSED,
 			dummy ? "" : (item.size_compressed == 0 ? "--" : format_file_size(item.size_compressed)));
 		store.set(iter, FileViewColumn.LV_OWNER,
@@ -2878,8 +2900,6 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			dummy ? "" : (item.symlink_target.length == 0 ? "--" : item.symlink_target));
 		store.set(iter, FileViewColumn.LV_ORIGINAL,
 			dummy ? "" : (item.trash_original_path.length == 0 ? "--" : item.trash_original_path));
-		store.set(iter, FileViewColumn.LV_DELETED,
-			dummy ? "" : (item.trash_deletion_date == null ? "--" : item.trash_deletion_date.format("%Y-%m-%d %H:%M")));
 		store.set(iter, FileViewColumn.LV_SPACER, "");
 
 		// indicator pixbuf (symlink / broken symlink)
@@ -4619,6 +4639,51 @@ public class FileViewList : Gtk.Box, IFileViewList {
 				refresh(false, false);
 			}
 		}
+	}
+
+	public void bulk_rename(){
+
+		if (!can_rename){ return; }
+
+		var selected_items = get_selected_items();
+		if (selected_items.size == 0){ return; }
+
+		log_debug("action.bulk_rename()");
+
+		// the dialog filters to local items and handles all of them
+		var dialog = new BulkRenameDialog(pane, selected_items);
+		dialog.show_all();
+	}
+
+	public void quick_look(){
+
+		var selected_items = get_selected_items();
+		if ((selected_items.size == 0) && (current_item != null)){
+			selected_items.add(current_item);
+		}
+		if (selected_items.size == 0){ return; }
+		if (!selected_items[0].is_local){ return; }
+
+		log_debug("action.quick_look()");
+
+		var ql = new QuickLookWindow(pane);
+		ql.show_all();
+		ql.apply_page();
+	}
+
+	public void find_duplicates(){
+
+		if (!is_normal_directory){ return; }
+
+		var selected_items = get_selected_items();
+		if (selected_items.size == 0){ return; }
+
+		log_debug("action.find_duplicates()");
+
+		var tab = panel.add_tab();
+		tab.select_tab();
+		tab.pane.show_duplicates_view();
+		tab.pane.view_duplicates.find(selected_items);
 	}
 
 	private bool try_rename_item(FileItem item, string new_name){

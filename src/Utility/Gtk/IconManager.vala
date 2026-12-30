@@ -75,19 +75,50 @@ public class IconManager : GLib.Object {
 			theme.append_search_path(path);
 		}
 		// theme changed: drop cached pixbufs
-		_lookup_cache.clear();
-		_gicon_cache.clear();
+		reset_caches();
 	}
 
-	private static Gee.HashMap<string,Gdk.Pixbuf> _lookup_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+	/* The caches are created lazily and guarded by a mutex: a static field
+	 * with an initializer on a GLib.Object class is only built by
+	 * class_init(), which never runs when the class is only used through its
+	 * static methods - the maps would stay NULL and every access would trip
+	 * Gee's assertions (and corrupt the heap). */
+	private static Gee.HashMap<string,Gdk.Pixbuf>? _lookup_cache = null;
+	private static Gee.HashMap<string,Gdk.Pixbuf>? _gicon_cache = null;
+	private static Mutex mutex_caches = Mutex();
+
+	private static unowned Gee.HashMap<string,Gdk.Pixbuf> lookup_cache(){
+		if (_lookup_cache == null){
+			mutex_caches.lock();
+			if (_lookup_cache == null){ _lookup_cache = new Gee.HashMap<string,Gdk.Pixbuf>(); }
+			mutex_caches.unlock();
+		}
+		return _lookup_cache;
+	}
+
+	private static unowned Gee.HashMap<string,Gdk.Pixbuf> gicon_cache(){
+		if (_gicon_cache == null){
+			mutex_caches.lock();
+			if (_gicon_cache == null){ _gicon_cache = new Gee.HashMap<string,Gdk.Pixbuf>(); }
+			mutex_caches.unlock();
+		}
+		return _gicon_cache;
+	}
+
+	private static void reset_caches(){
+		mutex_caches.lock();
+		_lookup_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+		_gicon_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+		mutex_caches.unlock();
+	}
 
 	public static Gdk.Pixbuf? lookup(string icon_names, int icon_size, bool symbolic = false, bool use_hardcoded = false){
 
 		if (icon_names == null || icon_names.length == 0){ return null; }
 
 		string cache_key = "%s|%d|%s|%s".printf(icon_names, icon_size, symbolic ? "1" : "0", use_hardcoded ? "1" : "0");
-		if (_lookup_cache.has_key(cache_key)){
-			return _lookup_cache[cache_key];
+		if (lookup_cache().has_key(cache_key)){
+			return lookup_cache()[cache_key];
 		}
 
 		Gdk.Pixbuf? pixbuf = null;
@@ -114,7 +145,7 @@ public class IconManager : GLib.Object {
 			try {
 				pixbuf = theme.load_icon_for_scale(icon_name, icon_size, 1, Gtk.IconLookupFlags.FORCE_SIZE);
 				if (pixbuf != null){
-					_lookup_cache[cache_key] = pixbuf;
+					lookup_cache()[cache_key] = pixbuf;
 					return pixbuf;
 				}
 			}
@@ -134,7 +165,7 @@ public class IconManager : GLib.Object {
 					pixbuf = load_pixbuf_from_file_at_scale(img_file, icon_size);
 					
 					if (pixbuf != null){
-						_lookup_cache[cache_key] = pixbuf;
+						lookup_cache()[cache_key] = pixbuf;
 						return pixbuf;
 					}
 				}
@@ -142,7 +173,7 @@ public class IconManager : GLib.Object {
 		}
 
 		if (pixbuf != null){
-			_lookup_cache[cache_key] = pixbuf;
+			lookup_cache()[cache_key] = pixbuf;
 		}
 		return pixbuf;
 	}
@@ -160,8 +191,6 @@ public class IconManager : GLib.Object {
 		return new Gtk.Image.from_pixbuf(pix);
 	}
 
-	private static Gee.HashMap<string,Gdk.Pixbuf> _gicon_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
-
 	public static Gdk.Pixbuf? lookup_gicon(GLib.Icon? gicon, int icon_size){
 
 		Gdk.Pixbuf? pixbuf = null;
@@ -170,8 +199,8 @@ public class IconManager : GLib.Object {
 
 		string? gicon_str = gicon.to_string();
 		string key = "%s|%d".printf((gicon_str != null) ? gicon_str : "", icon_size);
-		if (_gicon_cache.has_key(key)){
-			return _gicon_cache[key];
+		if (gicon_cache().has_key(key)){
+			return gicon_cache()[key];
 		}
 		
 		try {
@@ -185,7 +214,7 @@ public class IconManager : GLib.Object {
 		}
 
 		if (pixbuf != null){
-			_gicon_cache[key] = pixbuf;
+			gicon_cache()[key] = pixbuf;
 		}
 		return pixbuf;
 	}
