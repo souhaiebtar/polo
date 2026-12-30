@@ -1,3 +1,10 @@
+polo-file-manager (18.8.10) trixie; urgency=medium
+
+  * perf: cache path helpers, icons and type descriptions; defer session save;
+    skip redundant autosize and statfs
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Wed, 30 Dec 2026 07:58:49 +0000
+
 polo-file-manager (18.8.9) trixie; urgency=medium
 
   * fix(dnd): enable drag and drop of files to folders, sidebar, and desktop
