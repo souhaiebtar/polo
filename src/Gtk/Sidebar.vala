@@ -818,6 +818,12 @@ public class Sidebar : Gtk.Box {
 		// connect signal for right-click menu
 		row.button_press_event.connect((w,e) => { return row_device_button_press_event(e, dev); });
 
+		if (dev.is_mounted && dev.mount_path.length > 0){
+			string mpath = dev.mount_path;
+			string muri = File.new_for_path(mpath).get_uri();
+			setup_dnd_for_row(row, muri);
+		}
+
 		// -----------------------------------
 
 		apply_css_row(row, label);
@@ -1010,29 +1016,11 @@ public class Sidebar : Gtk.Box {
 			// connect signal for right-click menu
 			row.button_press_event.connect((w,e) => { return row_bookmark_button_press_event(e, bm, label_box, entry, row); });
 		
-			//const Gtk.TargetEntry[] targets = {
-			//	{"item", Gtk.TargetFlags.SAME_APP, 1}
-			//};
-			//Gtk.drag_source_set(row, Gdk.ModifierType.BUTTON1_MASK, targets, Gdk.DragAction.MOVE);
-			//Gtk.drag_dest_set(row, Gtk.DestDefaults.ALL, targets, Gdk.DragAction.MOVE);
-
-			row.drag_data_get.connect((context, data, info, time) => {
-				log_debug("on_drag_data_get");
-				string index = row.get_index().to_string();
-				data.set_text(index, index.length);
-			});
-
-			row.drag_data_received.connect((context, x, y, data, info, time) => {
-				log_debug("on_drag_data_received");
-				int dst_index = row.get_index();
-				int src_index = (int) data.get_text();
-				var src_row = listbox.get_row_at_index(src_index);
-				listbox.insert(src_row, dst_index);
-				Gtk.drag_finish(context, true, false, time);
-			});
 		}
 
 		// -----------------------------------
+
+		setup_dnd_for_row(row, bm.uri);
 
 		apply_css_row(row, label);
 
@@ -1040,6 +1028,66 @@ public class Sidebar : Gtk.Box {
 		var lbl = new Gtk.Label("");
 		lbl.margin_right = 12;
 		box.add(lbl);
+	}
+
+	private void setup_dnd_for_row(Gtk.Widget row, string uri){
+
+		// Drop target: copy/move/link dropped files into this location
+		Gtk.TargetEntry[] targets = {
+			{ "text/uri-list", 0, 0 },
+			{ "text/plain", 0, 1 }
+		};
+		Gdk.DragAction actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK;
+
+		Gtk.drag_dest_set(row, Gtk.DestDefaults.ALL, targets, actions);
+
+		row.drag_data_received.connect((context, x, y, data, info, time) => {
+			bool handled = false;
+			try {
+				string? dest_path = null;
+				if ((uri != null) && uri.has_prefix("file:")){
+					dest_path = File.new_for_uri(uri).get_path();
+				}
+				if ((dest_path == null) || (dest_path.length == 0) || !dir_exists(dest_path)){
+					Gtk.drag_finish(context, false, false, time);
+					return;
+				}
+				if (pane == null){
+					Gtk.drag_finish(context, false, false, time);
+					return;
+				}
+
+				Gdk.DragAction act = FileViewList.dnd_effective_action(context);
+				FileActionType action_type = FileViewList.dnd_action_type(context);
+				var items = FileViewList.dropped_items_from_selection_data(data, dest_path, act);
+				if (items.size == 0){
+					Gtk.drag_finish(context, false, false, time);
+					return;
+				}
+				var source_item = new FileItem.from_path(file_parent(items[0].file_path));
+				var dest_item = new FileItem.from_path(dest_path);
+				var action = new ProgressPanelFileTask(pane, items, action_type);
+				action.set_source(source_item);
+				action.set_destination(dest_item);
+				pane.file_operations.add(action);
+				action.execute();
+				handled = true;
+			}
+			catch (Error e) {
+				log_error("sidebar drop: %s".printf(e.message));
+			}
+			Gtk.drag_finish(context, handled, false, time);
+		});
+
+		// Drag source: drag this location out to other apps / desktop
+		if ((uri != null) && uri.length > 0){
+			Gtk.TargetEntry[] src_targets = { { "text/uri-list", 0, 0 } };
+			Gtk.drag_source_set(row, Gdk.ModifierType.BUTTON1_MASK, src_targets, Gdk.DragAction.COPY | Gdk.DragAction.LINK);
+			string source_uri = uri;
+			row.drag_data_get.connect((context, data, info, time) => {
+				data.set_uris({ source_uri });
+			});
+		}
 	}
 	
 	private void add_item_bookmark_action(SidebarItem item, bool allow_edit = false){

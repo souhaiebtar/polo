@@ -169,6 +169,8 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 		init_iconview();
 
+		setup_dnd();
+
 		//init_active_indicator_bottom();
 
 		connect_key_press_handler();
@@ -299,11 +301,6 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		// tooltip
 		treeview.has_tooltip = true;
 		treeview.query_tooltip.connect(treeview_query_tooltip);
-
-		// setup DND
-
-        treeview.drag_data_received.connect(on_drag_data_received);
-		treeview.drag_data_get.connect(on_drag_data_get);
 
 		treeview.enable_search = false;
 		
@@ -1940,66 +1937,257 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 	// DND ------------------------------------
 
-	//private bool on_drag_data_get (TreePath path, SelectionData selection_data){
+	private void setup_dnd(){
+
+		log_debug("FileViewList: setup_dnd()");
+
+		Gtk.TargetEntry[] targets = {
+			{ "text/uri-list", 0, 0 },
+			{ "text/plain", 0, 1 },
+			{ "application/x-kde-cutselection", 0, 2 }
+		};
+		Gdk.DragAction actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK;
+
+		// List view (TreeView)
+		treeview.enable_model_drag_source(Gdk.ModifierType.BUTTON1_MASK, targets, actions);
+		treeview.enable_model_drag_dest(targets, actions);
+		treeview.drag_data_get.connect(on_drag_data_get);
+		treeview.drag_data_received.connect(on_drag_data_received);
+
+		// Icon view (IconView)
+		iconview.enable_model_drag_source(Gdk.ModifierType.BUTTON1_MASK, targets, actions);
+		iconview.enable_model_drag_dest(targets, actions);
+		iconview.drag_data_get.connect(on_drag_data_get);
+		iconview.drag_data_received.connect(on_drag_data_received);
+	}
+
 	private void on_drag_data_get (Gdk.DragContext context, Gtk.SelectionData data, uint info, uint time) {
 
-		log_debug("on_drag_data_get");
+		log_debug("on_drag_data_get: info=%u".printf(info));
 
 		var list = get_selected_items();
 
-		var uris = new Gee.ArrayList<string>();
+		string[] uris = {};
+		string paths = "";
 		foreach(var item in list){
-			uris.add("file://" + item.file_path);
-			log_debug("dnd get: %s".printf("file://" + item.file_path));
+			string uri = item.file_uri;
+			if ((uri == null) || (uri.length == 0) || !uri.has_prefix("file:")){
+				if (item.file_path.length > 0){
+					uri = File.new_for_path(item.file_path).get_uri();
+				}
+				else{
+					uri = "";
+				}
+			}
+			if (uri.length > 0){
+				uris += uri;
+				if (paths.length > 0){ paths += "\n"; }
+				paths += item.file_path;
+				log_debug("dnd get: %s".printf(uri));
+			}
 		}
-		data.set_uris((string[]) uris.to_array());
+
+		if (info == 2){
+			// KDE applications (Dolphin, Plasma desktop) read this to decide
+			// between copying and moving when using the MOVE drag action.
+			Gdk.DragAction act = context.get_selected_action();
+			string cut = (((act & Gdk.DragAction.MOVE) != 0) && ((act & Gdk.DragAction.COPY) == 0)) ? "1" : "0";
+			data.set(Gdk.Atom.intern("application/x-kde-cutselection", false), 8, cut.data);
+		}
+		else if (info == 1){
+			data.set_text(paths, paths.length);
+		}
+		else if (uris.length > 0){
+			data.set_uris(uris);
+		}
 
 		log_debug("on_drag_data_get: exit");
+	}
+
+	public static Gdk.DragAction dnd_effective_action(Gdk.DragContext context){
+
+		Gdk.DragAction act = context.get_selected_action();
+		if ((act == 0) || (act == Gdk.DragAction.DEFAULT) || (act == Gdk.DragAction.ASK)){
+			act = context.get_suggested_action();
+		}
+		if ((act & Gdk.DragAction.MOVE) != 0){
+			return Gdk.DragAction.MOVE;
+		}
+		if ((act & Gdk.DragAction.LINK) != 0){
+			return Gdk.DragAction.LINK;
+		}
+		return Gdk.DragAction.COPY;
+	}
+
+	public static FileActionType dnd_action_type(Gdk.DragContext context){
+
+		Gdk.DragAction act = dnd_effective_action(context);
+		if (act == Gdk.DragAction.MOVE){
+			return FileActionType.CUT;
+		}
+		if (act == Gdk.DragAction.LINK){
+			return FileActionType.PASTE_SYMLINKS_ABSOLUTE;
+		}
+		return FileActionType.COPY;
+	}
+
+	public static Gee.ArrayList<FileItem> dropped_items_from_selection_data(
+		Gtk.SelectionData data, string dest_path, Gdk.DragAction act){
+
+		var items = new Gee.ArrayList<FileItem>();
+
+		string[] uris = {};
+		string[]? data_uris = data.get_uris();
+		if ((data_uris != null) && (data_uris.length > 0)){
+			uris = data_uris;
+		}
+		else{
+			// fallback for apps that send plain text with one URI per line
+			string? txt = data.get_text();
+			if (txt != null){
+				foreach(string line in txt.split("\n")){
+					string u = line.strip();
+					if (u.has_prefix("file:")){
+						uris += u;
+					}
+				}
+			}
+		}
+
+		string dest_clean = dest_path;
+		while (dest_clean.length > 1 && dest_clean.has_suffix("/")){
+			dest_clean = dest_clean[0:dest_clean.length-1];
+		}
+
+		bool move = (act == Gdk.DragAction.MOVE);
+
+		foreach(string uri in uris){
+			string u = uri.strip();
+			if (u.length == 0 || u.has_prefix("#")){ continue; }
+
+			File f = File.new_for_uri(u);
+			string? p = f.get_path();
+			if ((p == null) || (p.length == 0)){ continue; }
+
+			while (p.length > 1 && p.has_suffix("/")){
+				p = p[0:p.length-1];
+			}
+
+			if (!file_exists(p)){ continue; }
+
+			// never move items into their own folder
+			if (move && (file_parent(p) == dest_clean)){
+				log_debug("dnd: skipping move into same folder: %s".printf(p));
+				continue;
+			}
+
+			// never drop a folder into itself or into a descendant
+			if (dest_clean == p || dest_clean.has_prefix(p + "/")){
+				log_debug("dnd: skipping folder into itself: %s".printf(p));
+				continue;
+			}
+
+			bool duplicate = false;
+			foreach(var existing in items){
+				if (existing.file_path == p){
+					duplicate = true;
+					break;
+				}
+			}
+			if (duplicate){ continue; }
+
+			items.add(new FileItem.from_path(p));
+		}
+
+		return items;
+	}
+
+	private FileItem? get_drop_destination_item(int x, int y){
+
+		FileItem? dest = current_item;
+
+		if (current_item == null){ return null; }
+
+		if (view_mode == ViewMode.LIST){
+
+			int bx, by;
+			treeview.convert_widget_to_bin_window_coords(x, y, out bx, out by);
+
+			TreePath? path;
+			TreeViewColumn? column;
+			int cell_x, cell_y;
+
+			if (treeview.get_path_at_pos(bx, by, out path, out column, out cell_x, out cell_y) && (path != null)){
+				TreeIter iter;
+				if (treefilter.get_iter(out iter, path)){
+					FileItem? item = null;
+					treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
+					if ((item != null) && item.is_directory){
+						dest = item;
+					}
+				}
+			}
+		}
+		else{
+			TreePath? path;
+			CellRenderer? cell;
+			if (iconview.get_item_at_pos(x, y, out path, out cell) && (path != null)){
+				TreeIter iter;
+				if (treefilter.get_iter(out iter, path)){
+					FileItem? item = null;
+					treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
+					if ((item != null) && item.is_directory){
+						dest = item;
+					}
+				}
+			}
+		}
+
+		return dest;
 	}
 
 	private void on_drag_data_received (Gdk.DragContext drag_context, int x, int y, Gtk.SelectionData data, uint info, uint time) {
 
 		log_debug("on_drag_data_received");
 
-		// get selected_items
-		var selected_items = new Gee.ArrayList<FileItem>();
-		foreach (string uri in data.get_uris()){
-			string item_path = uri.replace("file://","").replace("file:/","");
-			item_path = Uri.unescape_string (item_path);
-			selected_items.add(new FileItem.from_path(item_path));
+		bool handled = false;
+
+		try {
+			FileItem? dest_item = get_drop_destination_item(x, y);
+
+			if ((dest_item == null) || !dest_item.is_directory || dest_item.is_trash || (dest_item is FileItemArchive)){
+				Gtk.drag_finish(drag_context, false, false, time);
+				return;
+			}
+
+			Gdk.DragAction act = dnd_effective_action(drag_context);
+			FileActionType action_type = dnd_action_type(drag_context);
+
+			var dropped_items = dropped_items_from_selection_data(data, dest_item.file_path, act);
+
+			if (dropped_items.size == 0){
+				Gtk.drag_finish(drag_context, false, false, time);
+				return;
+			}
+
+			log_debug("action.dropped(): %d item(s) -> %s".printf(dropped_items.size, dest_item.file_path));
+
+			var source_item = new FileItem.from_path(file_parent(dropped_items[0].file_path));
+
+			var action = new ProgressPanelFileTask(pane, dropped_items, action_type);
+			action.set_source(source_item);
+			action.set_destination(dest_item);
+			pane.file_operations.add(action);
+			action.execute();
+
+			handled = true;
+		}
+		catch (Error e) {
+			log_error("on_drag_data_received: %s".printf(e.message));
 		}
 
-		if (selected_items.size == 0){ return; }
-
-		log_debug("action.dropped()");
-
-		// save
-		var action = new ProgressPanelFileTask(pane, selected_items, FileActionType.COPY);
-		action.set_source(new FileItem.from_path(selected_items[0].file_location));
-		window.pending_action = action;
-
-		Gtk.drag_finish (drag_context, true, false, time);
-
-		paste();
-    }
-
-	/*private void set_as_drag_source(bool set_dnd){
-		if (set_dnd){
-			Gtk.drag_source_set(treeview, Gdk.ModifierType.BUTTON1_MASK, MainWindow.drop_target_types, Gdk.DragAction.COPY);
-		}
-		else{
-			Gtk.drag_source_unset(treeview);
-		}
+		Gtk.drag_finish(drag_context, handled, false, time);
 	}
-
-	private void set_as_drag_destination(bool set_dnd){
-		if (set_dnd){
-			Gtk.drag_dest_set(treeview, Gtk.DestDefaults.ALL, MainWindow.drop_target_types, Gdk.DragAction.COPY);
-		}
-		else{
-			Gtk.drag_dest_unset(treeview);
-		}
-	}*/
 
 	// properties -----------------------------
 
