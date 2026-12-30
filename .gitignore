@@ -3,6 +3,10 @@ src/gtk3-version-polo
 src/polo-disk
 src/polo-gtk3-helper
 src/polo-image
+src/polo-pdf
+src/polo-iso
+src/polo-yt
+src/polo-clamav
 release/source
 release/amd64
 release/i386

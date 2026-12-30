@@ -163,15 +163,31 @@ public class VideoDownloadFormat : GLib.Object {
 			}
 			else if (type == "audio+video"){
 
-				var s = note;
-				s = s[s.index_of("opus")   + 4 : s.length];
-				s = s[s.index_of("vorbis") + 6 : s.length];
-				s = s[s.index_of("m4a")    + 3 : s.length];
-				s = s[s.index_of("mp4a")   + 4 : s.length];
+				/* Notes look like "avc1 1920x1080 25fps 4688k, m4a 128k".
+				 * Take the bitrate following the last audio codec token: the
+				 * audio format is listed last. Slicing with a negative
+				 * index_of() result would read out of bounds (string_slice
+				 * assertion, then a crash), so locate the token first. */
+				int pos = -1;
+				string low = note.down();
+				foreach (string codec in new string[] { "opus", "vorbis", "m4a", "mp4a" }){
+					int idx = low.index_of(codec);
+					if (idx >= 0){
+						int after = idx + codec.length;
+						if (after > pos){ pos = after; }
+					}
+				}
 
-				var match = regex_match("""([0-9]+k)""", s);
-				if (match != null){
-					txt = match.fetch(1);
+				if ((pos >= 0) && (pos < note.length)){
+					/* Hold the slice in a local: MatchInfo points into the
+					 * subject string, so the subject must outlive the fetch
+					 * (a temporary would be freed first and fetch() would
+					 * return garbage). */
+					string tail = note[pos : note.length];
+					var match = regex_match("""([0-9]+k)""", tail);
+					if (match != null){
+						txt = match.fetch(1);
+					}
 				}
 			}
 
@@ -484,18 +500,20 @@ public class VideoDownloadTask : AsyncTask {
 			//bytes_completed = int64.parse(match.fetch(1));
 			progress = double.parse(match.fetch(1))/100.0;
 
-			if (prg_bytes_total == 0){  // fetch the value only once
-				switch(match.fetch(3)){
-				case "K":
-					prg_bytes_total = (int64) (double.parse(match.fetch(2)) * KiB);
-					break;
-				case "M":
-					prg_bytes_total = (int64) (double.parse(match.fetch(2)) * MiB);
-					break;
-				case "G":
-					prg_bytes_total = (int64) (double.parse(match.fetch(2)) * GiB);
-					break;
-				}
+			/* The total is taken from every line rather than only the
+			 * first: for HLS/DASH downloads yt-dlp refines its size
+			 * estimate as fragments arrive, so a value locked to the first
+			 * sample would make the completed/total display drift. */
+			switch(match.fetch(3)){
+			case "K":
+				prg_bytes_total = (int64) (double.parse(match.fetch(2)) * KiB);
+				break;
+			case "M":
+				prg_bytes_total = (int64) (double.parse(match.fetch(2)) * MiB);
+				break;
+			case "G":
+				prg_bytes_total = (int64) (double.parse(match.fetch(2)) * GiB);
+				break;
 			}
 
 			if (prg_bytes_total > 0){

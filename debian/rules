@@ -8,7 +8,7 @@
 	dh $@
 
 override_dh_auto_build:
-	$(MAKE) app-gtk app-util-gtk3 app-util-disk app-util-image
+	$(MAKE) app-gtk app-util-gtk3 app-util-disk app-util-image app-util-pdf app-util-iso app-util-yt app-util-clamav
 
 override_dh_auto_clean:
 	$(MAKE) clean

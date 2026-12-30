@@ -44,7 +44,7 @@ endif
 
 define_symbols=$(shell { echo "${vte_symbol} ${gtk3_symbol}"; } )
 
-all: app-gtk app-translations app-util-disk app-util-image app-util-gtk3 
+all: app-gtk app-translations app-util-disk app-util-image app-util-pdf app-util-iso app-util-yt app-util-clamav app-util-gtk3 
 
 app-gtk:
 
@@ -72,6 +72,22 @@ app-util-disk:
 app-util-image:
 	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
 		"polo-image.vala" Console/*.vala --Xcc="-Os" -o polo-image --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8 --pkg gdk-pixbuf-2.0
+
+app-util-pdf:
+	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
+		"polo-pdf.vala" Console/*.vala --Xcc="-Os" -o polo-pdf --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8
+
+app-util-iso:
+	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
+		"polo-iso.vala" Console/*.vala --Xcc="-Os" -o polo-iso --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8
+
+app-util-yt:
+	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
+		"polo-yt.vala" Console/*.vala --Xcc="-Os" -o polo-yt --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8 --pkg json-glib-1.0
+
+app-util-clamav:
+	valac --Xcc="-lm" -X -D'GETTEXT_PACKAGE="${app_name}"' \
+		"polo-clamav.vala" Console/*.vala --Xcc="-Os" -o polo-clamav --pkg posix --pkg gio-unix-2.0 --pkg gee-0.8
 
 app-translations:
 
@@ -102,7 +118,8 @@ clean:
 	rm -rfv ../release/{source,i386,amd64,armel,armhf}
 	rm -rfv ../release/*.{run,deb}
 	rm -rfv *.c *.o *.mo
-	rm -fv ${app_name}-gtk ${app_name}-gtk3-helper ${app_name}-disk ${app_name}-image
+	rm -fv ${app_name}-gtk ${app_name}-gtk3-helper ${app_name}-disk ${app_name}-image \
+		${app_name}-pdf ${app_name}-iso ${app_name}-yt ${app_name}-clamav
 
 install:
 	mkdir -p "$(DESTDIR)$(bindir)"
@@ -120,6 +137,10 @@ install:
 	install -m 0755 ${app_name}-gtk3-helper "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-disk "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-image "$(DESTDIR)$(bindir)"
+	install -m 0755 ${app_name}-pdf "$(DESTDIR)$(bindir)"
+	install -m 0755 ${app_name}-iso "$(DESTDIR)$(bindir)"
+	install -m 0755 ${app_name}-yt "$(DESTDIR)$(bindir)"
+	install -m 0755 ${app_name}-clamav "$(DESTDIR)$(bindir)"
 	install -m 0755 ${app_name}-uninstall "$(DESTDIR)$(bindir)"
 
 	#shared files
@@ -155,6 +176,10 @@ uninstall:
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-gtk3-helper"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-disk"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-image"
+	rm -f "$(DESTDIR)$(bindir)/${app_name}-pdf"
+	rm -f "$(DESTDIR)$(bindir)/${app_name}-iso"
+	rm -f "$(DESTDIR)$(bindir)/${app_name}-yt"
+	rm -f "$(DESTDIR)$(bindir)/${app_name}-clamav"
 	rm -f "$(DESTDIR)$(bindir)/${app_name}-uninstall"
 
 	#shared files

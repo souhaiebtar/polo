@@ -546,18 +546,20 @@ public class Main : GLib.Object {
 		tools["fish"] = new Tool("fish","Fish Shell","Terminal Shell");
 		tools["kvm"] = new Tool("kvm","Qemu-Kvm Emulator","Virtual Machine Emulator");
 		tools["pdftk"] = new Tool("pdftk","pdftk","Converting PDF files");
+		tools["qpdf"] = new Tool("qpdf","qpdf","Split, merge, rotate and protect PDF files");
 		tools["convert"] = new Tool("convert","convert","Converting images and PDF documents");
 		tools["pngcrush"] = new Tool("pngcrush","pngcrush","Reduce file size of PNG files");
 		tools["gs"] = new Tool("gs","ghostscript","Ghostscript - Converting PDF files");
-		tools["polo-clamav"] = new Tool("polo-clamav","polo-clamav","ClamAV Plugin (Donation)");
-		tools["polo-iso"] = new Tool("polo-iso","polo-iso","Polo ISO Plugin (Donation)");
-		tools["polo-pdf"] = new Tool("polo-pdf","polo-pdf","Polo PDF Plugin (Donation)");
+		tools["polo-clamav"] = new Tool("polo-clamav","polo-clamav","Polo ClamAV Plugin");
+		tools["polo-iso"] = new Tool("polo-iso","polo-iso","Polo ISO Plugin");
+		tools["polo-pdf"] = new Tool("polo-pdf","polo-pdf","Polo PDF Plugin");
 		tools["polo-image"] = new Tool("polo-image","polo-image","Polo Image Optimization and Adjustment Plugin");
-		tools["polo-yt"] = new Tool("polo-yt","polo-yt","Polo Video Download Plugin (Donation)");
+		tools["polo-yt"] = new Tool("polo-yt","polo-yt","Polo Video Download Plugin");
 		tools["polo-disk"] = new Tool("polo-disk","polo-disk","Polo Disk Helper Plugin");
 		tools["gnome-disks"] = new Tool("gnome-disks","gnome-disks","GNOME Disk Utility");
 		tools["rclone"] = new Tool("rclone","rclone","rsync for Cloud Storage");
 		tools["youtube-dl"] = new Tool("youtube-dl","youtube-dl","youtube-dl Downloader");
+		tools["yt-dlp"] = new Tool("yt-dlp","yt-dlp","yt-dlp Video Downloader");
 		tools["diffuse"] = new Tool("diffuse","diffuse","File Compare Utility");
 		tools["groot"] = new Tool("groot","groot","Groot Utility for chroot");
 		tools["clamav"] = new Tool("clamscan","clamav","ClamAV antivirus scanner");
@@ -604,8 +606,8 @@ public class Main : GLib.Object {
 
 			plugin.check_availablity();
 
-			// polo-image is bundled with the application and is not a donation plugin
-			if (plugin.available && (name != "image")){
+			// all plugins are bundled with the application and are not donation plugins
+			if (plugin.available){
 				donation_plugins_found = true;
 			}
 		}

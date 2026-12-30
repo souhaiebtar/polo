@@ -6,9 +6,9 @@
 > [souhaiebtar](https://github.com/souhaiebtar) at
 > [souhaiebtar/polo](https://github.com/souhaiebtar/polo).
 >
-> This fork adds Debian 13 (trixie) packaging and CI, a bundled image
-> optimization plugin (`polo-image`), drag and drop fixes, and performance
-> improvements.
+> This fork adds Debian 13 (trixie) packaging and CI, bundled plugins
+> (`polo-image`, `polo-pdf`, `polo-iso`, `polo-yt`, `polo-clamav`), drag and
+> drop fixes, and performance improvements.
 >
 > - Fork: https://github.com/souhaiebtar/polo
 > - Original project (upstream): https://github.com/teejee2008/polo
@@ -63,11 +63,17 @@ PPA and DEB files are available for Ubuntu and Ubuntu-based distributions. Binar
 
 **[Installation](https://github.com/teejee2008/polo/wiki/Installation)**
 
-## Donation Plugins
+## Plugins
 
-Polo includes a few extra plugins for people who have contributed to the project through donations, translations, etc. You can make a donation for $10 or more via PayPal to receive the plugins by email. Your contributions will help keep the project alive and support future development.
+The former donation plugins are bundled with this fork and installed by the package:
 
-[**Donation Features**](https://github.com/teejee2008/polo/wiki/Donation-Features)
+- `polo-pdf` — PDF actions (split, merge, password, compress, uncompress, remove colours, rotate, optimize) using qpdf and ghostscript
+- `polo-iso` — Write ISO files to USB devices
+- `polo-yt` — Video downloads using yt-dlp (or youtube-dl)
+- `polo-clamav` — Malware scanning and quarantine using ClamAV
+- `polo-image` — Image actions (optimize PNG, reduce JPEG, resize, rotate, convert, colour adjustments)
+
+[**Original Donation Features**](https://github.com/teejee2008/polo/wiki/Donation-Features)
 
 **PayPal** ~ If you find this application useful and wish to say thanks, you can buy me a coffee by making a one-time donation with Paypal. 
 

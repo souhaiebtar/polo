@@ -31,14 +31,6 @@ namespace TeeJee.FileSystem{
 	using TeeJee.System;
 	using GtkHelper;
 
-	/* Internal caches for string path helpers (called very frequently while listing) */
-	public class PathCache : GLib.Object {
-		public static Gee.HashMap<string,string> basename_cache = new Gee.HashMap<string,string>();
-		public static Gee.HashMap<string,string> extension_cache = new Gee.HashMap<string,string>();
-		public const int MAX_ENTRIES = 50000;
-	}
-
-
 	public const int64 KB = 1000;
 	public const int64 MB = 1000 * KB;
 	public const int64 GB = 1000 * MB;
@@ -73,10 +65,6 @@ namespace TeeJee.FileSystem{
 		if (file_path == null){ return ""; }
 		if (file_path.length == 0){ return ""; }
 
-		if (PathCache.basename_cache.has_key(file_path)){
-			return PathCache.basename_cache[file_path];
-		}
-
 		int end = file_path.length;
 		while (end > 1 && file_path[end-1] == '/'){
 			end--;
@@ -98,8 +86,6 @@ namespace TeeJee.FileSystem{
 			}
 		}
 
-		if (PathCache.basename_cache.size > PathCache.MAX_ENTRIES){ PathCache.basename_cache.clear(); }
-		PathCache.basename_cache[file_path] = result;
 		return result;
 	}
 
@@ -115,9 +101,6 @@ namespace TeeJee.FileSystem{
 	public string file_get_extension(string file_path){
 
 		if (file_path == null){ return ""; }
-		if (PathCache.extension_cache.has_key(file_path)){
-			return PathCache.extension_cache[file_path];
-		}
 
 		string file_name = file_basename(file_path);
 
@@ -126,8 +109,6 @@ namespace TeeJee.FileSystem{
 			if (file_name[i] == '.'){ idx = i; break; }
 		}
 		if (idx <= 0){
-			if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
-			PathCache.extension_cache[file_path] = "";
 			return "";
 		}
 
@@ -140,17 +121,11 @@ namespace TeeJee.FileSystem{
 			string part1 = file_name.substring(prev + 1, idx - prev - 1);
 			string part2 = file_name.substring(idx + 1, file_name.length - idx - 1);
 			if ((part1.length <= 4) && (part2.length <= 4) && (part1.down() == "tar")){
-				string result = "." + file_name.substring(prev + 1, file_name.length - prev - 1);
-				if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
-				PathCache.extension_cache[file_path] = result;
-				return result;
+				return "." + file_name.substring(prev + 1, file_name.length - prev - 1);
 			}
 		}
 
-		string result = "." + file_name.substring(idx + 1, file_name.length - idx - 1);
-		if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
-		PathCache.extension_cache[file_path] = result;
-		return result;
+		return "." + file_name.substring(idx + 1, file_name.length - idx - 1);
 	}
 	public string path_combine(string part1, string part2){
 		return GLib.Path.build_path("/", part1, part2);

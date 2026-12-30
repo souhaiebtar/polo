@@ -5811,7 +5811,12 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		return check_tool("pngcrush");
 	}
 	
+	/* PDF actions are powered by qpdf (page operations, encryption, rotate)
+	 * and ghostscript (compression, colour, optimisation). pdftk was used by
+	 * the original plugin but is not packaged on Debian 13, so qpdf is
+	 * accepted as well. */
 	private bool check_pdftk(){
+		if (check_tool_available("qpdf")){ return true; }
 		return check_tool("pdftk");
 	}
 
@@ -5835,8 +5840,21 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		return check_tool("convert");
 	}*/
 
+	/* Video downloads work with yt-dlp, and fall back to youtube-dl on
+	 * systems where only the older tool is installed. */
 	private bool check_youtube_dl(){
+		if (check_tool_available("yt-dlp")){ return true; }
 		return check_tool("youtube-dl");
+	}
+
+	/* True when the tool is known and available, without showing a message */
+	private bool check_tool_available(string tool_cmd){
+
+		if (!App.tools.has_key(tool_cmd)){
+			return App.tool_exists(tool_cmd);
+		}
+
+		return App.tools[tool_cmd].available;
 	}
 	
 	public bool check_tool(string tool_cmd){
