@@ -2059,7 +2059,7 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		menu.add(item);
 
 		item.activate.connect (() => {
-			xdg_open("http://teejeetech.in");
+			xdg_open(AppForkUrl);
 		});
 	}
 
@@ -2069,7 +2069,7 @@ public class MainMenuBar : Gtk.MenuBar, IPaneActive {
 		menu.add(item);
 
 		item.activate.connect (() => {
-			xdg_open("https://github.com/teejee2008/polo/issues");
+			xdg_open(AppForkUrl + "/issues");
 		});
 	}
 

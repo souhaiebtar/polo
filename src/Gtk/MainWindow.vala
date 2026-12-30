@@ -962,7 +962,12 @@ public class MainWindow : Gtk.Window {
 		dialog.set_transient_for (this);
 
 		dialog.authors = {
-			"Tony George:teejeetech@gmail.com"
+			"Tony George:teejeetech@gmail.com",
+			"souhaiebtar (fork maintainer):https://github.com/souhaiebtar"
+		};
+
+		dialog.contributors = {
+			"Original project: \"Polo File Manager\" by Tony George:%s".printf(AppUpstreamUrl)
 		};
 
 		dialog.translators = {
@@ -998,13 +1003,16 @@ public class MainWindow : Gtk.Window {
 
 		dialog.program_name = AppName;
 		dialog.comments = _("A modern file manager for Linux");
-		dialog.copyright = "Copyright © 2012-22 Tony George (%s)".printf(AppAuthorEmail);
+		dialog.copyright = "Copyright © 2012-2026 Tony George (%s)\nFork © 2026 %s — %s".printf(
+			AppAuthorEmail, AppForkAuthor, AppForkUrl);
 		dialog.version = AppVersion;
 		dialog.logo = get_app_icon(128,".svg");
 
 		//dialog.license = "";
-		dialog.website = "https://teejeetech.com";
-		dialog.website_label = "https://teejeetech.com";
+		dialog.website = AppForkUrl;
+		dialog.website_label = AppForkUrl;
+		dialog.original_website = AppUpstreamUrl;
+		dialog.original_website_label = _("Fork of") + ": " + AppUpstreamUrl;
 
 		dialog.initialize();
 		dialog.show_all();

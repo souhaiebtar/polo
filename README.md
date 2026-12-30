@@ -1,3 +1,18 @@
+# Polo File Manager (fork)
+
+> **This is a fork** of the original
+> [Polo File Manager](https://github.com/teejee2008/polo) by Tony George
+> ([teejee2008](https://github.com/teejee2008)), maintained by
+> [souhaiebtar](https://github.com/souhaiebtar) at
+> [souhaiebtar/polo](https://github.com/souhaiebtar/polo).
+>
+> This fork adds Debian 13 (trixie) packaging and CI, a bundled image
+> optimization plugin (`polo-image`), drag and drop fixes, and performance
+> improvements.
+>
+> - Fork: https://github.com/souhaiebtar/polo
+> - Original project (upstream): https://github.com/teejee2008/polo
+
 ## Polo File Manager
 
 Polo is a modern, light-weight file manager for Linux with support for multiple panes and tabs; support for archives, and much more.

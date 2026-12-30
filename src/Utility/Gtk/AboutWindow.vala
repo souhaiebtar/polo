@@ -48,6 +48,7 @@ public class AboutWindow : Dialog {
 	private Gtk.Label lbl_comments;
 	private Gtk.Label lbl_license;
 	private Gtk.LinkButton lbtn_website;
+	private Gtk.LinkButton lbtn_original;
 	private Gtk.Label lbl_copyright;
 
 	private string[] _artists;
@@ -200,6 +201,26 @@ public class AboutWindow : Dialog {
 		}
 	}
 
+	private string _original_website = "";
+	public string original_website{
+		get{
+			return _original_website;
+		}
+		set{
+			_original_website = value;
+		}
+	}
+
+	private string _original_website_label = "";
+	public string original_website_label{
+		get{
+			return _original_website_label;
+		}
+		set{
+			_original_website_label = value;
+		}
+	}
+
 	private string username = "";
 	
 	public AboutWindow() {
@@ -291,6 +312,15 @@ public class AboutWindow : Dialog {
 
 		lbtn_website.activate_link.connect(()=>{
 			return xdg_open(lbtn_website.uri, username); 
+		});
+
+		//original project (upstream)
+		lbtn_original = new LinkButton("");
+		lbtn_original.margin_top = 2;
+		vbox_logo.add(lbtn_original);
+
+		lbtn_original.activate_link.connect(()=>{
+			return xdg_open(lbtn_original.uri, username);
 		});
 
 		//copyright
@@ -413,6 +443,11 @@ public class AboutWindow : Dialog {
 		lbl_comments.label = "%s".printf(comments);
 		lbtn_website.uri = website;
 		lbtn_website.label = website_label;
+		lbtn_website.visible = (website.length > 0);
+		lbtn_original.uri = original_website;
+		lbtn_original.label = original_website_label;
+		lbtn_original.visible = (original_website.length > 0);
+		lbl_copyright.set_use_markup(true);
 		lbl_copyright.label = "<span>%s</span>".printf(copyright);
 
 		if (license.length > 0){

@@ -41,6 +41,9 @@ public const string AppVersion = "18.8.11";
 public const string AppWikiVersion = ""; // update only if wiki page exists
 public const string AppAuthor = "Tony George";
 public const string AppAuthorEmail = "teejeetech@gmail.com";
+public const string AppForkAuthor = "souhaiebtar";
+public const string AppForkUrl = "https://github.com/souhaiebtar/polo";
+public const string AppUpstreamUrl = "https://github.com/teejee2008/polo";
 
 public const int PLUGIN_VER_ISO    = 18080;
 public const int PLUGIN_VER_PDF    = 18080;
