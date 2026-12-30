@@ -76,9 +76,11 @@ public class TrashCan : FileItem {
 		}
 
 		if (wait){
+			// This is called from a worker thread (see FileViewList.query_items_worker).
+			// Do not pump the GTK main loop from a non-main thread; just sleep until
+			// the trash scan completes.
 			while(thread_running){
-				sleep(200);
-				gtk_do_events();
+				sleep(20);
 			}
 		}
 	}

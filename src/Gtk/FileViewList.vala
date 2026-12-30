@@ -666,9 +666,12 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 	// treeview columns -----------------------------------
 	
+	// All list-view columns bind renderer properties directly to model columns
+	// (Gtk.TreeViewColumn.add_attribute). Formatting happens once when the row is
+	// inserted/updated (set_iter_from_item), not on every repaint callback.
+
 	private void add_col_name() {
 
-		// column
 		var col = new Gtk.TreeViewColumn();
 		col.title = _("Name");
 		col.clickable = true;
@@ -677,21 +680,23 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		treeview.append_column(col);
 		col_name = col;
 
-		//col.sort_column_id = FileViewColumn.NAME;
 		col.clicked.connect(tv_header_clicked);
 
 		// cell icon
 		var cell_pix = new Gtk.CellRendererPixbuf ();
 		col.pack_start(cell_pix, false);
+		col.add_attribute(cell_pix, "pixbuf", FileViewColumn.ICON);
+		cell_pix.ypad = (int) listview_row_spacing;
 
 		// cell text
 		var cell_text = new Gtk.CellRendererText ();
 		cell_text.ellipsize = Pango.EllipsizeMode.END;
-		//cell_text.hxpand = true;
 		col.pack_start (cell_text, true);
 		cell_name = cell_text;
 
-		//cell_text.editable = true;
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_NAME);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
+
 		cell_text.edited.connect ((path, new_name)=>{
 			FileItem item;
 			TreeIter iter;
@@ -705,72 +710,23 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 			window.update_accelerators_for_active_pane();
 		});
-
-		// render icon
-		col.set_cell_data_func (cell_pix, (cell_layout, cell, model, iter) => {
-
-			var pixcell = cell as Gtk.CellRendererPixbuf;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			Gdk.Pixbuf pixbuf;
-			model.get (iter, FileViewColumn.ICON, out pixbuf, -1);
-
-			pixcell.pixbuf = pixbuf;
-			pixcell.ypad = listview_row_spacing;
-		});
-
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			crt.text = item.display_name;
-
-			crt.scale = listview_font_scale;
-		});
 	}
 
 	private void add_col_indicator() {
 
-		// column
 		var col = new Gtk.TreeViewColumn();
-		col.title = "";//_("Ind");
+		col.title = "";
 		treeview.append_column(col);
 		col_indicator = col;
 
-		// cell icon
 		var cell_pix = new Gtk.CellRendererPixbuf();
 		cell_pix.xpad = 3;
 		col.pack_start(cell_pix, false);
-
-		// render link indicator icon
-		col.set_cell_data_func (cell_pix, (cell_layout, cell, model, iter) => {
-
-			var pixcell = cell as Gtk.CellRendererPixbuf;
-
-			FileItem item;
-			model.get (iter, 0, out item, -1);
-
-			if (item.is_symlink && !item.is_symlink_broken){
-				pixcell.pixbuf = IconManager.lookup("symbolic-link", 16, false, true); //emblem-symbolic-link
-			}
-			else if (item.is_symlink && item.is_symlink_broken){
-				pixcell.pixbuf = IconManager.lookup("error", 16, false, true); //emblem-symbolic-link
-			}
-			else{
-				pixcell.pixbuf = null;
-			}
-		});
+		col.add_attribute(cell_pix, "pixbuf", FileViewColumn.LV_INDICATOR);
 	}
 
 	private void add_col_size() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Size");
 		col.clickable = true;
@@ -781,563 +737,255 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		treeview.append_column(col);
 		col_size = col;
 
-		//col.sort_column_id = FileViewColumn.SIZE;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell_spinner -------------------------------------
-
-		/*
-		var cell_spinner = new Gtk.CellRendererSpinner();
-		cell_spinner.pulse = 2;
-		col.pack_start (cell_spinner, false);
-
-		col.set_cell_data_func (cell_spinner, (cell_layout, cell, model, iter) => {
-
-			var cspin = cell as Gtk.CellRendererSpinner;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-			
-			cspin.visible = item.is_directory && item.query_children_pending;
-			cspin.active = cspin.visible;
-			cspin.pulse = cspin.pulse + 1;
-		});
-		*/
-		
-		// cell_text -------------------------------------
-		
 		var cell_text = new CellRendererText ();
 		cell_text.xalign = 1.0f;
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			string lv_size;
-			model.get (iter, FileViewColumn.LV_SIZE, out lv_size, -1);
-
-			crt.text = lv_size;
-	
-			crt.scale = listview_font_scale;
-		});
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_SIZE);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_modified() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Modified");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_modified = col;
 
-		//col.sort_column_id = FileViewColumn.MODIFIED;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.modified == null) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.modified.format ("%Y-%m-%d %H:%M");
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_MODIFIED);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_compressed() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Packed");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_compressed = col;
 
-		//col.sort_column_id = FileViewColumn.PACKED_SIZE;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText();
 		cell_text.xalign = 1.0f;
 		col.pack_start (cell_text, false);
 
-		//render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.size_compressed == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = format_file_size(item.size_compressed);
-			}
-
-			crt.scale = listview_font_scale;
-		});
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_COMPRESSED);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_owner() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Owner");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_owner = col;
 
-		//col.sort_column_id = FileViewColumn.OWNER;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.owner_user.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.owner_user;
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_OWNER);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_group() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Group");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_group = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.owner_group.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.owner_group;
-			}
-
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_GROUP);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_permissions() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Permissions");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_permissions = col;
 
-		//col.sort_column_id = FileViewColumn.PERMISSIONS;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.permissions.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.permissions;
-			}
-
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_PERMISSIONS);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_access() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Access");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_access = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.access_flags.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.access_flags;
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_ACCESS);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_mimetype() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Content Type");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_mimetype = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.content_type.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.content_type;
-			}
-
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_MIMETYPE);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_filetype() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Type");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_filetype = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.content_type_desc.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.content_type_desc;
-			}
-
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_FILETYPE);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_md5() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("MD5");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_md5 = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.checksum_md5.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.checksum_md5;
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_MD5);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_symlink_target() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Symlink Target");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_symlink_target = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.symlink_target.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.symlink_target;
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_SYMLINK);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_original_path() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Original Location");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_original_path = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.trash_original_path.length == 0) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.trash_original_path;
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_ORIGINAL);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_deleted_date() {
 
-		// column
 		var col = new TreeViewColumn();
 		col.title = _("Trashed On");
 		col.clickable = true;
 		col.resizable = true;
 		col.reorderable = true;
 		col.spacing = 1;
-		//col.min_width = 100;
 		treeview.append_column(col);
 		col_deletion_date = col;
 
-		//col.sort_column_id = FileViewColumn.GROUP;
 		col.clicked.connect(tv_header_clicked);
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		// render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			if (item.is_dummy){
-				crt.text = "";
-			}
-			else if (item.trash_deletion_date == null) {
-				crt.text = "--";
-			}
-			else{
-				crt.text = item.trash_deletion_date.format ("%Y-%m-%d %H:%M");
-			}
-			
-			crt.scale = listview_font_scale;
-		});
-
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_DELETED);
+		col.add_attribute(cell_text, "scale", FileViewColumn.LV_SCALE);
 	}
 
 	private void add_col_spacer() {
@@ -1346,26 +994,15 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		col.title = "";
 		col.clickable = false;
 		col.resizable = false;
-		//col.expand = true;
 		col.reorderable = false;
 		col.min_width = 20;
 		treeview.append_column(col);
 		col_spacer = col;
 
-		// cell text
 		var cell_text = new CellRendererText ();
 		col.pack_start (cell_text, false);
 
-		//render text
-		col.set_cell_data_func (cell_text, (cell_layout, cell, model, iter) => {
-
-			var crt = cell as Gtk.CellRendererText;
-
-			FileItem item;
-			model.get (iter, FileViewColumn.ITEM, out item, -1);
-
-			crt.text = "";
-		});
+		col.add_attribute(cell_text, "text", FileViewColumn.LV_SPACER);
 	}
 
 	private void init_column_manager(){
@@ -1763,7 +1400,51 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 	private void sort(){
 		update_column_headers();
-		refresh(false, false);
+
+		// Reorder the existing TreeStore rows in place instead of rebuilding the
+		// entire model (no re-query, no icon/thumbnail reload, no TreeModelCache churn).
+		if (!sort_store_in_place()){
+			refresh(false, false);
+		}
+	}
+
+	private bool sort_store_in_place(){
+
+		if ((current_item == null) || (store == null) || (treefilter == null)){ return false; }
+		if ((current_item is FileItemArchive) || (current_item is FileItemCloud) || current_item.is_trash){ return false; }
+
+		// only top-level rows are sorted (children are dummy/expanded separately)
+		var rows = new ArrayList<FileItem>();
+		TreeIter iter;
+		bool ok = store.get_iter_first(out iter);
+		while (ok){
+			FileItem item;
+			store.get(iter, FileViewColumn.ITEM, out item, -1);
+			if (item != null){ rows.add(item); }
+			ok = store.iter_next(ref iter);
+		}
+
+		if (rows.size < 2){ return false; }
+
+		// Sort a copy and derive the permutation of original row indices.
+		var sorted = new ArrayList<FileItem>();
+		for (int i = 0; i < rows.size; i++){ sorted.add(rows[i]); }
+		sorted = treeview_set_sort_func(sorted);
+
+		int[] order = new int[rows.size];
+		var used = new bool[rows.size];
+		for (int i = 0; i < sorted.size; i++){
+			for (int j = 0; j < rows.size; j++){
+				if (!used[j] && rows[j] == sorted[i]){
+					order[i] = j;
+					used[j] = true;
+					break;
+				}
+			}
+		}
+
+		store.reorder(null, order);
+		return true;
 	}
 	
 	private void tv_header_clicked(Gtk.TreeViewColumn tv_column){
@@ -2308,6 +1989,11 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		}
 	}
 
+	public void set_listview_font_scale(double scale){
+		listview_font_scale = scale;
+		update_column_scale();
+	}
+
 	public void set_zoom_from_global(){
 
 		listview_font_scale = App.listview_font_scale;
@@ -2321,6 +2007,8 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		tileview_icon_size = App.tileview_icon_size;
 		tileview_row_spacing = App.tileview_row_spacing;
 		tileview_padding  = App.tileview_padding;
+
+		update_column_scale();
 	}
 
 	public void save_zoom_as_global(){
@@ -2616,6 +2304,25 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		}
 	}
 
+	private Gtk.TreeStore create_store(){
+
+		// Column types are indexed by FileViewColumn values.
+		// Text/pixbuf/scale columns are bound directly to cell renderers with
+		// add_attribute(), so GTK reads formatted values from the model instead of
+		// invoking a per-row callback on every repaint.
+		Type[] types = new Type[37];
+		for (int i = 0; i < types.length; i++){
+			types[i] = typeof(string);
+		}
+		types[FileViewColumn.ITEM] = typeof(FileItem);
+		types[FileViewColumn.ICON] = typeof(Gdk.Pixbuf);
+		types[FileViewColumn.THUMBKEY] = typeof(ThumbTask?);
+		types[FileViewColumn.LV_INDICATOR] = typeof(Gdk.Pixbuf);
+		types[FileViewColumn.LV_SCALE] = typeof(double);
+
+		return new Gtk.TreeStore.newv(types);
+	}
+
 	public void refresh_treeview() {
 
 		log_debug("FileViewList: treeview_refresh()");
@@ -2628,14 +2335,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 		// set model
 		
-		store = new Gtk.TreeStore(6,
-			typeof(FileItem),
-			typeof(Gdk.Pixbuf), // ICON
-			typeof(string), // NAME
-			typeof(string), // TILE_MARKUP
-			typeof(ThumbTask?), // THUMBKEY
-			typeof(string) // size
-		);
+		store = create_store();
 		
 		if (current_item == null){
 			treeview.set_model(store);
@@ -2799,7 +2499,8 @@ public class FileViewList : Gtk.Box, IFileViewList {
 	// ------------------------------------------
 	
 	private bool query_items_thread_running = false;
-	
+	private uint query_items_serial = 0;
+
 	private void query_items(){
 
 		log_debug("FileViewList: query_items(): enter");
@@ -2808,92 +2509,91 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			log_debug("FileViewList: query_items(): current_item is NULL");
 			return;
 		}
-		
+
+		query_items_serial++;
+		uint serial = query_items_serial;
+
+		query_items_thread_running = true;
+
+		// Show the loading overlay only if the query is still running after 500 ms.
+		// The query runs in a worker thread; the main loop is never blocked waiting
+		// for it (no sleep loop), so the UI stays responsive immediately.
+		Timeout.add(500, () => {
+			if (query_items_thread_running && (serial == query_items_serial)){
+				set_overlay_on_loading();
+			}
+			return false;
+		});
+
 		try {
-			//log_debug("FileViewList: query_items(): create thread");
-			query_items_thread_running = true;
-			Thread.create<void> (query_items_thread, true);
+			Thread.create<void> (() => { query_items_worker(serial); }, true);
 		}
-		catch (Error e) {
+		catch (ThreadError e) {
 			log_error("FileViewList: query_items_thread()");
 			query_items_thread_running = false;
 			log_error (e.message);
 		}
 
-		sleep(100);
-
-		int elapsed = 0;
-		bool overlay_added = false;
-		while (query_items_thread_running){
-			//log_debug("loop");
-			sleep(100);
-			elapsed += 100;
-			if (elapsed == 500){
-				set_overlay_on_loading();
-				overlay_added = true;
-			}
-			gtk_do_events();
-		}
-
-		if (overlay_added){
-			remove_overlay();
-		}
-
-		log_debug("FileViewList: query_items(): exit");
+		log_debug("FileViewList: query_items(): exit (async)");
 	}
-	
-	private void query_items_thread(){
-		
-		log_debug("FileViewList: query_items_thread(): enter");
 
-		if (current_item == null){
-			//log_debug("FileViewList: query_items_thread(): current_item is NULL");
-			query_items_thread_running = false;
-			return;
-		}
+	private void query_items_worker(uint serial){
+
+		log_debug("FileViewList: query_items_worker(): enter (serial %u)".printf(serial));
 
 		sleep(query_items_delay);
 		query_items_delay = 0;
-		
-		//var cached = TreeModelCache.find_file_item(current_item.file_path);
 
-		//if (cached == null){
+		var item = current_item; // snapshot; UI updates are only applied on main thread
 
-			var timer = timer_start();
+		if (item == null){
+			Idle.add(() => { query_items_finish(serial); return false; });
+			return;
+		}
 
-			if (current_item.is_trash){
-				log_debug("FileViewList: query_items_thread(): current_item.is_trash");
-				App.trashcan.query_items(true);
-				current_item = App.trashcan;
+		var timer = timer_start();
+
+		if (item.is_trash){
+			log_debug("FileViewList: query_items_worker(): item.is_trash");
+			App.trashcan.query_items(true);
+		}
+		else if (item is FileItemArchive){
+
+			var arch = (FileItemArchive) item;
+
+			if (!arch.is_archived_item){
+				log_debug("FileViewList: query_items_worker(): FileItemArchive");
+				arch.query_children(-1, true); // TODO:2: skip if file date not changed
 			}
-			else if (current_item is FileItemArchive){
+		}
+		else{
+			item.query_children(1, false);
+		}
 
-				var arch = (FileItemArchive) current_item;
+		log_trace("FileViewList: query_items_worker(): %s".printf(timer_elapsed_string(timer)));
+		log_debug("FileViewList: query_items_worker(): %d".printf(item.children.size));
 
-				//query_items_thread_list_archive();
-				
-				if (!arch.is_archived_item){
-					log_debug("FileViewList: query_items_thread(): FileItemArchive");
-					arch.query_children(-1, true); // TODO:2: skip if file date not changed
-					log_debug("FileViewList: query_items_thread(): FileItemArchive: exit");
-				}
-				else{
-					// children are already queried
-				}
-			}
-			else{
-				log_debug("FileViewList: query_items_thread(): current_item is FileItem");
-				//log_debug("FileViewList: query_items_thread(): current_item.query_children(1)");
-				current_item.query_children(1, false);
-			}
+		Idle.add(() => { query_items_finish(serial); return false; });
+	}
 
-			log_trace("FileViewList: query_items_thread(): %s".printf(timer_elapsed_string(timer)));
+	private bool query_items_finish(uint serial){
 
-			log_debug("FileViewList: query_items_thread(): %d".printf(current_item.children.size));
-		//}
-
-		log_debug("FileViewList: query_items_thread(): exit");
 		query_items_thread_running = false;
+
+		if (serial != query_items_serial){
+			// a newer navigation superseded this query; ignore stale completion
+			log_debug("FileViewList: query_items_finish(): stale (serial %u)".printf(serial));
+			return false;
+		}
+
+		if (current_item != null && current_item.is_trash){
+			current_item = App.trashcan;
+		}
+
+		remove_overlay();
+
+		log_debug("FileViewList: query_items_finish(): done");
+		return false;
 	}
 
 	// ------------------------------------------
@@ -3066,6 +2766,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 				FileItem item;
 				store.get(iter, FileViewColumn.ITEM, out item, -1);
 				store.set(iter, FileViewColumn.LV_SIZE, item.file_size_formatted); // update
+				store.set(iter, FileViewColumn.TILE_MARKUP, item.tile_markup); // update
 				return false;
 			});
 			break;
@@ -3141,11 +2842,67 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		store.set (iter1, FileViewColumn.NAME, name); // only used by icon view
 		store.set (iter1, FileViewColumn.TILE_MARKUP, item.tile_markup); // only used by tile view
 		store.set (iter1, FileViewColumn.THUMBKEY, task); // used by thumbnail updater
-		store.set (iter1, FileViewColumn.LV_SIZE, item.file_size_formatted); // used by Size column in ListView
+		set_iter_text_columns(iter1, item);
 
 		//log_debug("set_iter_from_item: %s: ok".printf(item.file_path));
 
 		return iter1;
+	}
+
+	// Formats all list-view text columns once, when the row is created/refreshed.
+	private void set_iter_text_columns(TreeIter iter, FileItem item){
+
+		bool dummy = item.is_dummy;
+
+		store.set(iter, FileViewColumn.LV_NAME, dummy ? "" : item.display_name);
+		store.set(iter, FileViewColumn.LV_SIZE, item.file_size_formatted);
+		store.set(iter, FileViewColumn.LV_MODIFIED,
+			dummy ? "" : (item.modified == null ? "--" : item.modified.format("%Y-%m-%d %H:%M")));
+		store.set(iter, FileViewColumn.LV_COMPRESSED,
+			dummy ? "" : (item.size_compressed == 0 ? "--" : format_file_size(item.size_compressed)));
+		store.set(iter, FileViewColumn.LV_OWNER,
+			dummy ? "" : (item.owner_user.length == 0 ? "--" : item.owner_user));
+		store.set(iter, FileViewColumn.LV_GROUP,
+			dummy ? "" : (item.owner_group.length == 0 ? "--" : item.owner_group));
+		store.set(iter, FileViewColumn.LV_PERMISSIONS,
+			dummy ? "" : (item.permissions.length == 0 ? "--" : item.permissions));
+		store.set(iter, FileViewColumn.LV_ACCESS,
+			dummy ? "" : (item.access_flags.length == 0 ? "--" : item.access_flags));
+		store.set(iter, FileViewColumn.LV_MIMETYPE,
+			dummy ? "" : (item.content_type.length == 0 ? "--" : item.content_type));
+		store.set(iter, FileViewColumn.LV_FILETYPE,
+			dummy ? "" : (item.content_type_desc.length == 0 ? "--" : item.content_type_desc));
+		store.set(iter, FileViewColumn.LV_MD5,
+			dummy ? "" : (item.checksum_md5.length == 0 ? "--" : item.checksum_md5));
+		store.set(iter, FileViewColumn.LV_SYMLINK,
+			dummy ? "" : (item.symlink_target.length == 0 ? "--" : item.symlink_target));
+		store.set(iter, FileViewColumn.LV_ORIGINAL,
+			dummy ? "" : (item.trash_original_path.length == 0 ? "--" : item.trash_original_path));
+		store.set(iter, FileViewColumn.LV_DELETED,
+			dummy ? "" : (item.trash_deletion_date == null ? "--" : item.trash_deletion_date.format("%Y-%m-%d %H:%M")));
+		store.set(iter, FileViewColumn.LV_SPACER, "");
+
+		// indicator pixbuf (symlink / broken symlink)
+		Gdk.Pixbuf? indicator = null;
+		if (!dummy){
+			if (item.is_symlink && !item.is_symlink_broken){
+				indicator = IconManager.lookup("symbolic-link", 16, false, true);
+			}
+			else if (item.is_symlink && item.is_symlink_broken){
+				indicator = IconManager.lookup("error", 16, false, true);
+			}
+		}
+		store.set(iter, FileViewColumn.LV_INDICATOR, indicator);
+		store.set(iter, FileViewColumn.LV_SCALE, listview_font_scale);
+	}
+
+	// Re-applies only the font scale to existing rows (when the zoom setting changes).
+	public void update_column_scale(){
+		if (store == null) { return; }
+		store.foreach((model, path, iter) => {
+			store.set(iter, FileViewColumn.LV_SCALE, listview_font_scale);
+			return false;
+		});
 	}
 
 	private void append_item_children_to_iter(ref TreeIter iter0, FileItem item, bool load_icon, bool load_thumb) {
@@ -3324,6 +3081,49 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 	// monitor directory ------------
 
+	// Pool of directory monitors shared between views/tabs. Navigating between
+	// folders repeatedly used to create and cancel a kernel inotify watch every
+	// time. Monitors are now reused while they are in the pool (bounded LRU).
+	private class MonitorPoolEntry : GLib.Object {
+		public string path = "";
+		public FileMonitor monitor = null;
+		public Cancellable? cancellable = null;
+		public int users = 0;
+	}
+	private static Gee.ArrayList<MonitorPoolEntry> monitor_pool = new Gee.ArrayList<MonitorPoolEntry>();
+	private const int MONITOR_POOL_MAX = 24;
+
+	private static MonitorPoolEntry? monitor_pool_find(string path){
+		for (int i = 0; i < monitor_pool.size; i++){
+			if (monitor_pool[i].path == path){
+				// move to the end (most recently used)
+				var e = monitor_pool[i];
+				monitor_pool.remove(e);
+				monitor_pool.add(e);
+				return e;
+			}
+		}
+		return null;
+	}
+
+	private static void monitor_pool_trim(){
+		while (monitor_pool.size > MONITOR_POOL_MAX){
+			MonitorPoolEntry? victim = null;
+			foreach(var e in monitor_pool){
+				if (e.users == 0){
+					victim = e;
+					break;
+				}
+			}
+			if (victim == null){ break; }
+			monitor_pool.remove(victim);
+			if (victim.cancellable != null){
+				victim.cancellable.cancel();
+			}
+			log_debug("monitor pool: evicted %s".printf(victim.path));
+		}
+	}
+
 	private void add_monitor(FileItem item){
 
 		if (monitors == null){
@@ -3340,36 +3140,64 @@ public class FileViewList : Gtk.Box, IFileViewList {
 				return;
 			}
 		}
-		
+
 		var mon = new FileItemMonitor();
+		mon.file_item = item;
+		mon.monitor_path = item.file_path;
+
+		var entry = monitor_pool_find(item.file_path);
+		if (entry == null){
+			entry = new MonitorPoolEntry();
+			entry.path = item.file_path;
+			entry.monitor = item.monitor_for_changes(out entry.cancellable);
+			if (entry.monitor == null){ return; }
+			monitor_pool.add(entry);
+			log_debug("monitor created: %s".printf(item.file_path));
+		}
+		else{
+			log_debug("monitor reused: %s".printf(item.file_path));
+		}
+
+		entry.users++;
+		mon.monitor = entry.monitor;
+		mon.cancellable = null; // pool owns the cancellable
+		mon.monitor_changed_handler = entry.monitor.changed.connect(directory_changed);
 		monitors.add(mon);
 
-		log_debug("monitor added: %s".printf(item.file_path));
-		
-		mon.file_item = item;
-		mon.monitor = mon.file_item.monitor_for_changes(out mon.cancellable);
-		mon.monitor.changed.connect(directory_changed);
-		log_debug("monitor connected: %s".printf(item.file_path));
+		monitor_pool_trim();
 	}
 
 	private void remove_monitor(FileItem item){
 
 		if (item == null) { return; }
-		
+
 		FileItemMonitor obj = null;
 		foreach (var mon in monitors){
 			if (mon.file_item.file_path == item.file_path){
 				obj = mon;
-				mon.cancellable.cancel();
-				mon.monitor.changed.disconnect(directory_changed);
-				log_debug("monitor disconnected: %s".printf(item.file_path));
+				break;
 			}
 		}
 
 		if (obj != null){
+			release_monitor_entry(obj);
 			monitors.remove(obj);
-			log_debug("monitor removed: %s".printf(item.file_path));
+			log_debug("monitor released: %s".printf(item.file_path));
 		}
+	}
+
+	private void release_monitor_entry(FileItemMonitor mon){
+		if (mon.monitor != null){
+			if (mon.monitor_changed_handler != 0){
+				SignalHandler.disconnect(mon.monitor, mon.monitor_changed_handler);
+				mon.monitor_changed_handler = 0;
+			}
+		}
+		var entry = monitor_pool_find(mon.monitor_path);
+		if (entry != null && entry.users > 0){
+			entry.users--;
+		}
+		mon.monitor = null;
 	}
 
 	public void cancel_monitors(){
@@ -3378,17 +3206,23 @@ public class FileViewList : Gtk.Box, IFileViewList {
 			monitors = new Gee.ArrayList<FileItemMonitor>();
 			return;
 		}
-		
+
+		// Disconnect this view's handlers but keep the monitors in the pool for reuse.
 		foreach (var mon in monitors){
-			if (mon.cancellable != null){
-				mon.cancellable.cancel();
-			}
-			mon.monitor.changed.disconnect(directory_changed);
+			release_monitor_entry(mon);
 			log_debug("monitor disconnected: %s".printf(mon.file_item.file_path));
-			log_debug("monitor removed: %s".printf(mon.file_item.file_path));
 		}
-		
+
 		monitors.clear();
+	}
+
+	public static void clear_monitor_pool(){
+		foreach(var e in monitor_pool){
+			if (e.cancellable != null){
+				e.cancellable.cancel();
+			}
+		}
+		monitor_pool.clear();
 	}
 
 	private void directory_changed(File src, File? dest, FileMonitorEvent event){
@@ -6494,6 +6328,9 @@ public enum FileViewColumn{
 	TILE_MARKUP = 3,
 	THUMBKEY = 4,
 	LV_SIZE = 5,
+	LV_NAME = 6,
+	LV_MODIFIED = 7,
+	LV_COMPRESSED = 8,
 	UNSORTABLE = 9,
 	SIZE = 10,
 	MODIFIED = 11,
@@ -6508,5 +6345,18 @@ public enum FileViewColumn{
 	FILETYPE = 20,
 	SYMLINK_TARGET = 21,
 	ORIGINAL_PATH = 22,
-	DELETION_DATE = 23
+	DELETION_DATE = 23,
+	LV_OWNER = 24,
+	LV_GROUP = 25,
+	LV_PERMISSIONS = 26,
+	LV_ACCESS = 27,
+	LV_MIMETYPE = 28,
+	LV_FILETYPE = 29,
+	LV_MD5 = 30,
+	LV_SYMLINK = 31,
+	LV_ORIGINAL = 32,
+	LV_DELETED = 33,
+	LV_INDICATOR = 34,
+	LV_SCALE = 35,
+	LV_SPACER = 36
 }

@@ -1072,8 +1072,7 @@ public class ConnectServerWindow : Gtk.Window, IPaneActive {
 		config.set_string_member("share", share);
 
 		var json = new Json.Generator();
-		json.pretty = true;
-		json.indent = 2;
+		json.pretty = false;
 		var node = new Json.Node(NodeType.OBJECT);
 		node.set_object(config);
 		json.set_root(node);

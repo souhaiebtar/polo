@@ -780,8 +780,7 @@ public class Main : GLib.Object {
 		GtkBookmark.save_bookmarks();
 
 		var json = new Json.Generator();
-		json.pretty = true;
-		json.indent = 2;
+		json.pretty = false;
 		var node = new Json.Node(NodeType.OBJECT);
 		node.set_object(config);
 		json.set_root(node);
@@ -1120,8 +1119,7 @@ public class Main : GLib.Object {
 		config.set_array_member("mediaview_exclude", excluded);
 
 		var json = new Json.Generator();
-		json.pretty = true;
-		json.indent = 2;
+		json.pretty = false;
 		var node = new Json.Node(NodeType.OBJECT);
 		node.set_object(config);
 		json.set_root(node);
@@ -1198,8 +1196,7 @@ public class Main : GLib.Object {
 		// end ---------------------------
 
 		var json = new Json.Generator();
-		json.pretty = true;
-		json.indent = 2;
+		json.pretty = false;
 		var node = new Json.Node(NodeType.OBJECT);
 		node.set_object(config);
 		json.set_root(node);
@@ -1289,6 +1286,8 @@ public class Main : GLib.Object {
 	}
 
 	public void exit_app() {
+
+		FileViewList.clear_monitor_pool();
 
 		save_app_config();
 

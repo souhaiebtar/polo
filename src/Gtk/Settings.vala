@@ -1714,8 +1714,7 @@ public class Settings : Gtk.Box, IPaneActive {
 			App.listview_font_scale = scale.get_value();
 
 			foreach(var v in window.views){
-				v.listview_font_scale = App.listview_font_scale;
-				v.refresh(false, false);
+				v.set_listview_font_scale(App.listview_font_scale);
 			}
 		});
 

@@ -806,7 +806,7 @@ public class MainWindow : Gtk.Window {
 
 		foreach(var v in views){
 			
-			v.listview_font_scale = App.listview_font_scale;
+			v.set_listview_font_scale(App.listview_font_scale);
 			v.listview_icon_size = App.listview_icon_size;
 			v.listview_row_spacing = App.listview_row_spacing;
 			
@@ -1248,8 +1248,7 @@ public class MainWindow : Gtk.Window {
 		}
 
 		var json = new Json.Generator();
-		json.pretty = true;
-		json.indent = 2;
+		json.pretty = false;
 		var node = new Json.Node(Json.NodeType.OBJECT);
 		node.set_object(node_config);
 		json.set_root(node);

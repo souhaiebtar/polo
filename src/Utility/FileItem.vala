@@ -1233,13 +1233,43 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 	
 	// query info --------------------------
 
+	// Attribute list shared by query_file_info() and directory enumeration.
+	// NOTE: filesystem::free is intentionally NOT included: requesting it makes
+	// GIO call statvfs() for every file. Filesystem usage is queried once in
+	// query_file_system_info() for the folder that is displayed.
+	private static string _attrs_cache = "";
+	public static string file_info_attrs(){
+		if (_attrs_cache.length == 0){
+			_attrs_cache = string.join(",",
+				FileAttribute.STANDARD_TYPE,
+				FileAttribute.STANDARD_IS_SYMLINK,
+				FileAttribute.STANDARD_SIZE,
+				FileAttribute.STANDARD_ICON,
+				FileAttribute.STANDARD_CONTENT_TYPE,
+				FileAttribute.STANDARD_DISPLAY_NAME,
+				FileAttribute.STANDARD_EDIT_NAME,
+				FileAttribute.TIME_CREATED,
+				FileAttribute.TIME_ACCESS,
+				FileAttribute.TIME_MODIFIED,
+				FileAttribute.TIME_CHANGED,
+				FileAttribute.OWNER_USER,
+				FileAttribute.OWNER_GROUP,
+				FileAttribute.ACCESS_CAN_DELETE,
+				FileAttribute.ACCESS_CAN_EXECUTE,
+				FileAttribute.ACCESS_CAN_READ,
+				FileAttribute.ACCESS_CAN_RENAME,
+				FileAttribute.ACCESS_CAN_TRASH,
+				FileAttribute.ACCESS_CAN_WRITE,
+				FileAttribute.UNIX_MODE,
+				FileAttribute.ID_FILESYSTEM,
+				FileAttribute.STANDARD_SYMLINK_TARGET);
+		}
+		return _attrs_cache;
+	}
+
 	public virtual void query_file_info() {
 
 		try {
-
-			//var timer = timer_start();
-			
-			//log_debug("query_file_info(): %s".printf(file_path));
 
 			FileInfo info;
 			GLib.File file;
@@ -1257,29 +1287,7 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			// and use it directly. Only symlinks need a second lookup that follows
 			// the link.
 
-			string attrs = "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s".printf(
-									   FileAttribute.STANDARD_TYPE,
-									   FileAttribute.STANDARD_SIZE,
-									   FileAttribute.STANDARD_ICON,
-									   FileAttribute.STANDARD_CONTENT_TYPE,
-									   FileAttribute.STANDARD_DISPLAY_NAME,
-									   FileAttribute.STANDARD_EDIT_NAME,
-									   FileAttribute.TIME_CREATED,
-									   FileAttribute.TIME_ACCESS,
-									   FileAttribute.TIME_MODIFIED,
-									   FileAttribute.TIME_CHANGED,
-									   FileAttribute.OWNER_USER,
-									   FileAttribute.OWNER_GROUP,
-									   FileAttribute.FILESYSTEM_FREE,
-									   FileAttribute.ACCESS_CAN_DELETE,
-									   FileAttribute.ACCESS_CAN_EXECUTE,
-									   FileAttribute.ACCESS_CAN_READ,
-									   FileAttribute.ACCESS_CAN_RENAME,
-									   FileAttribute.ACCESS_CAN_TRASH,
-									   FileAttribute.ACCESS_CAN_WRITE,
-									   FileAttribute.UNIX_MODE,
-									   FileAttribute.ID_FILESYSTEM,
-									   FileAttribute.STANDARD_SYMLINK_TARGET);
+			string attrs = file_info_attrs();
 
 			try {
 				info = file.query_info(attrs, FileQueryInfoFlags.NOFOLLOW_SYMLINKS);
@@ -1306,84 +1314,13 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			else {
 				this.is_symlink = false;
 				this.symlink_target = "";
-				this.icon = info.get_icon();
 			}
 
-			// file type resolved
-			this.file_type = info.get_file_type();
-
-			if (file_type == FileType.SYMBOLIC_LINK){
+			if (info.get_file_type() == FileType.SYMBOLIC_LINK){
 				this.is_symlink_broken = true;
-				this.file_type = FileType.REGULAR; // fake it, so that sorting is not broken
-				//log_debug("broken_link: %s".printf(file_name));
-			}
-			
-			if (this.is_symlink && !this.is_symlink_broken){
-				// get icon for the resolved file
-				this.icon = info.get_icon();
 			}
 
-			// content type
-			this.content_type = info.get_content_type();
-
-			// size
-			if (this.file_type != FileType.DIRECTORY){
-				this._file_size = info.get_size();
-			}
-
-			// modified
-			if (info.has_attribute(FileAttribute.TIME_MODIFIED)){
-				var mtime = info.get_attribute_uint64(FileAttribute.TIME_MODIFIED);
-				this.modified = (new DateTime.from_unix_utc((int64) mtime)).to_local();
-			}
-
-			if (info.has_attribute(FileAttribute.TIME_ACCESS)){
-				var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_ACCESS); // convert uint64 to int64
-				this.accessed = (new DateTime.from_unix_utc(time)).to_local();
-			}
-
-			if (info.has_attribute(FileAttribute.TIME_CREATED)){
-				var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_CREATED); // convert uint64 to int64
-				this.created = (new DateTime.from_unix_utc(time)).to_local();
-			}
-
-			if (info.has_attribute(FileAttribute.TIME_CHANGED)){
-				var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_CHANGED); // convert uint64 to int64
-				this.changed = (new DateTime.from_unix_utc(time)).to_local();
-			}
-
-			// owner_user
-			this.owner_user = info.get_attribute_string(FileAttribute.OWNER_USER);
-			if (owner_user == null) { owner_user = ""; }
-			
-			// owner_group
-			this.owner_group = info.get_attribute_string(FileAttribute.OWNER_GROUP);
-			if (owner_group == null) { owner_group = ""; }
-			
-			this.can_read = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_READ);
-			this.can_write = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_WRITE);
-			this.can_execute = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_EXECUTE);
-
-			this.can_rename = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_RENAME);
-			this.can_trash = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_TRASH);
-			this.can_delete = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_DELETE);
-
-			this.access_flags = get_access_flags();
-
-			//this.attr_is_hidden = info.get_is_hidden();
-
-			if (info.has_attribute(FileAttribute.UNIX_MODE)){
-				this.unix_mode = info.get_attribute_uint32(FileAttribute.UNIX_MODE);
-				parse_permissions();
-			}
-
-			this.filesystem_id = info.get_attribute_string(FileAttribute.ID_FILESYSTEM);
-
-			if (this.file_type == FileType.DIRECTORY){
-				// Filesystem info (statfs) and .hidden are only needed for the
-				// folder that is displayed, not for every subfolder listed in it.
-				// They are queried lazily in query_file_system_info()/read_hidden_list().
-			}
+			apply_file_info(info, !this.is_symlink_broken);
 
 			set_content_type_desc();
 		}
@@ -1392,6 +1329,81 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 		}
 
 		mutex_file_info.unlock();
+	}
+
+	public void apply_file_info(FileInfo info, bool followed = true){
+
+		// Applies a FileInfo (from query_info or from directory enumeration)
+		// to this item. Caller holds mutex_file_info or is single-threaded.
+
+		// file type resolved
+		this.file_type = info.get_file_type();
+
+		if (this.file_type == FileType.SYMBOLIC_LINK){
+			this.is_symlink_broken = true;
+			this.file_type = FileType.REGULAR; // fake it, so that sorting is not broken
+		}
+
+		if (followed){
+			this.icon = info.get_icon();
+		}
+
+		// content type
+		this.content_type = info.get_content_type();
+		if (content_type == null){ content_type = ""; }
+
+		// size
+		if (this.file_type != FileType.DIRECTORY){
+			this._file_size = info.get_size();
+		}
+
+		// modified
+		if (info.has_attribute(FileAttribute.TIME_MODIFIED)){
+			var mtime = info.get_attribute_uint64(FileAttribute.TIME_MODIFIED);
+			this.modified = (new DateTime.from_unix_utc((int64) mtime)).to_local();
+		}
+
+		if (info.has_attribute(FileAttribute.TIME_ACCESS)){
+			var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_ACCESS);
+			this.accessed = (new DateTime.from_unix_utc(time)).to_local();
+		}
+
+		if (info.has_attribute(FileAttribute.TIME_CREATED)){
+			var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_CREATED);
+			this.created = (new DateTime.from_unix_utc(time)).to_local();
+		}
+
+		if (info.has_attribute(FileAttribute.TIME_CHANGED)){
+			var time = (int64) info.get_attribute_uint64(FileAttribute.TIME_CHANGED);
+			this.changed = (new DateTime.from_unix_utc(time)).to_local();
+		}
+
+		// owner_user
+		this.owner_user = info.get_attribute_string(FileAttribute.OWNER_USER);
+		if (owner_user == null) { owner_user = ""; }
+		
+		// owner_group
+		this.owner_group = info.get_attribute_string(FileAttribute.OWNER_GROUP);
+		if (owner_group == null) { owner_group = ""; }
+		
+		this.can_read = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_READ);
+		this.can_write = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_WRITE);
+		this.can_execute = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_EXECUTE);
+
+		this.can_rename = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_RENAME);
+		this.can_trash = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_TRASH);
+		this.can_delete = info.get_attribute_boolean(FileAttribute.ACCESS_CAN_DELETE);
+
+		this.access_flags = get_access_flags();
+
+		if (info.has_attribute(FileAttribute.UNIX_MODE)){
+			this.unix_mode = info.get_attribute_uint32(FileAttribute.UNIX_MODE);
+			parse_permissions();
+		}
+
+		this.filesystem_id = info.get_attribute_string(FileAttribute.ID_FILESYSTEM);
+
+		set_content_type_desc();
 	}
 
 	public virtual void query_children(int depth, bool follow_symlinks) {
@@ -1476,16 +1488,15 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 			// recurse children -----------------------
 			
-			enumerator = file.enumerate_children ("%s,%s".printf(FileAttribute.STANDARD_NAME, FileAttribute.STANDARD_TYPE), 0);
+			// Request all attributes in the directory enumeration itself. GIO then
+			// reads them in bulk (readdir + statx on Linux) instead of issuing one
+			// query_info() per child.
+			enumerator = file.enumerate_children ("%s,%s".printf(FileAttribute.STANDARD_NAME, file_info_attrs()), 0);
 			while ((info = enumerator.next_file()) != null) {
-				//log_debug("FileItem: query_children(): found: %s".printf(info.get_name()));
+				if (query_children_aborted) { break; }
 				string child_name = info.get_name();
 				string child_path = GLib.Path.build_filename(file_path, child_name);
-				//log_debug("FileItem: query_children(): child_path: %s".printf(child_path));
-				this.add_child_from_disk(child_path, depth - 1, info.get_file_type());
-				//child.is_stale = false;
-				//log_debug("fresh: name: %s".printf(child.file_name));
-				//if (query_children_aborted) { break; }
+				this.add_child_from_disk(child_path, depth - 1, info.get_file_type(), info);
 			}
 
 			//log_debug("FileItem: query_children(): enumerate_children: done");
@@ -1689,7 +1700,7 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 	// instance methods ------------------------------------------
 
-	public FileItem? add_child_from_disk(string child_item_file_path, int depth = -1, FileType? known_type = null) {
+	public FileItem? add_child_from_disk(string child_item_file_path, int depth = -1, FileType? known_type = null, FileInfo? known_info = null) {
 
 		/* Adds specified item on disk to current FileItem
 		 * Adds the item's children recursively if depth is -1 or > 0
@@ -1720,7 +1731,12 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			}
 
 			// add item
-			item = this.add_child(child_item_file_path, item_file_type, 0, 0, true);
+			if (known_info != null){
+				item = this.add_child_from_info(child_item_file_path, known_info, item_file_type);
+			}
+			else{
+				item = this.add_child(child_item_file_path, item_file_type, 0, 0, true);
+			}
 			
 			// check if directory  ---------------------------------
 			
@@ -1756,6 +1772,49 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 		catch (Error e) {
 			log_error (e.message);
 		}
+
+		return item;
+	}
+
+	private FileItem add_child_from_info(string item_file_path, FileInfo info, FileType item_file_type){
+
+		// Creates/updates the child item and applies the already-fetched FileInfo
+		// without an extra stat/query_info call. Subclasses (archive/cloud) and
+		// symlinks use the regular add_child() path (symlinks need the target info).
+		if ((this is FileItemArchive) || (this is FileItemCloud) || (this is TrashCan) || info.get_is_symlink()){
+			return this.add_child(item_file_path, item_file_type, 0, 0, true);
+		}
+
+		mutex_children.lock();
+
+		FileItem item = null;
+		bool existing_file = false;
+		string item_name = file_basename(item_file_path);
+
+		if (children.has_key(item_name) && (children[item_name].file_name == item_name)){
+			existing_file = true;
+			item = children[item_name];
+			item.set_file_path(item_file_path);
+		}
+		else{
+			item = new FileItem.from_path_and_type(item_file_path, item_file_type, false);
+			item.parent = this;
+			this.children[item.file_name] = item;
+		}
+
+		item.is_stale = false;
+		item.is_symlink = false;
+		item.symlink_target = "";
+
+		item.apply_file_info(info, true);
+
+		if ((item_file_type == FileType.REGULAR) && !existing_file){
+			if (item.is_backup_or_hidden){
+				this.hidden_count++;
+			}
+		}
+
+		mutex_children.unlock();
 
 		return item;
 	}
@@ -2305,8 +2364,10 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 public class FileItemMonitor : GLib.Object {
 	public FileItem file_item;
-	public FileMonitor monitor;
+	public FileMonitor? monitor;
 	public Cancellable? cancellable;
+	public ulong monitor_changed_handler = 0;
+	public string monitor_path = "";
 }
 
 public enum ChecksumCompareResult {
