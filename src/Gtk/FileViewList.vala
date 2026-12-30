@@ -1844,8 +1844,11 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		return tv_manager.get_all_columns();
 	}
 
+	private bool columns_need_autosize = true;
+
 	public void set_columns(string columns){
 		tv_manager.set_columns(columns);
+		columns_need_autosize = true;
 	}
 
 	public void add_column(string name){
@@ -2489,6 +2492,11 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		current_item = item;
 		current_location = current_item.display_path;
 
+		// only the folder currently displayed needs filesystem usage (statfs)
+		if (current_item.is_local && !current_item.is_trash && !current_item.is_remote){
+			current_item.query_file_system_info();
+		}
+
 		if ((current_item is FileItemCloud) || (current_item is FileItemArchive) || current_item.is_remote){
 			current_location_is_virtual = true;
 		}
@@ -2522,7 +2530,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 
 		set_columns_for_special_locations();
 
-		window.save_session();
+		window.save_session_delayed();
 
 		view_initialized = true;
 
@@ -2631,7 +2639,6 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		
 		if (current_item == null){
 			treeview.set_model(store);
-			treeview.columns_autosize();
 			log_debug("current_item is NULL");
 			return;
 		}
@@ -2686,7 +2693,12 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		treefilter = new Gtk.TreeModelFilter(store, null);
 		treefilter.set_visible_func(filter_view);
 		treeview.set_model(treefilter);
-		treeview.columns_autosize();
+		// columns_autosize() walks every row and forces a full measure of each
+		// column; only run it when the visible columns actually changed.
+		if (columns_need_autosize){
+			treeview.columns_autosize();
+			columns_need_autosize = false;
+		}
 
 		if ((view_mode == ViewMode.ICONS) || (view_mode == ViewMode.TILES) || (view_mode == ViewMode.MEDIA)){
 			refresh_iconview();

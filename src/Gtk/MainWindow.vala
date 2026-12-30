@@ -1129,8 +1129,34 @@ public class MainWindow : Gtk.Window {
 	}
 
 	// session -------------------------------
+
+	private uint tmr_save_session = 0;
+
+	public void save_session_delayed(int delay_ms = 2000){
+		if (tmr_save_session > 0){
+			Source.remove(tmr_save_session);
+		}
+		tmr_save_session = Timeout.add(delay_ms, ()=>{
+			tmr_save_session = 0;
+			save_session();
+			return false;
+		});
+	}
+
+	public void save_session_now(){
+		if (tmr_save_session > 0){
+			Source.remove(tmr_save_session);
+			tmr_save_session = 0;
+		}
+		save_session();
+	}
 	
 	public void save_session(string session_file_path = ""){
+
+		if (tmr_save_session > 0){
+			Source.remove(tmr_save_session);
+			tmr_save_session = 0;
+		}
 
 		log_msg("MainWindow: save_session()");
 

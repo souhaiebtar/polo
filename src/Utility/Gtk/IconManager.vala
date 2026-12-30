@@ -74,9 +74,21 @@ public class IconManager : GLib.Object {
 		foreach(string path in search_paths){
 			theme.append_search_path(path);
 		}
+		// theme changed: drop cached pixbufs
+		_lookup_cache.clear();
+		_gicon_cache.clear();
 	}
 
+	private static Gee.HashMap<string,Gdk.Pixbuf> _lookup_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+
 	public static Gdk.Pixbuf? lookup(string icon_names, int icon_size, bool symbolic = false, bool use_hardcoded = false){
+
+		if (icon_names == null || icon_names.length == 0){ return null; }
+
+		string cache_key = "%s|%d|%s|%s".printf(icon_names, icon_size, symbolic ? "1" : "0", use_hardcoded ? "1" : "0");
+		if (_lookup_cache.has_key(cache_key)){
+			return _lookup_cache[cache_key];
+		}
 
 		Gdk.Pixbuf? pixbuf = null;
 
@@ -101,7 +113,10 @@ public class IconManager : GLib.Object {
 		if (!use_hardcoded){
 			try {
 				pixbuf = theme.load_icon_for_scale(icon_name, icon_size, 1, Gtk.IconLookupFlags.FORCE_SIZE);
-				if (pixbuf != null){ return pixbuf; }
+				if (pixbuf != null){
+					_lookup_cache[cache_key] = pixbuf;
+					return pixbuf;
+				}
 			}
 			catch (Error e) {
 				log_debug(e.message);
@@ -118,11 +133,17 @@ public class IconManager : GLib.Object {
 
 					pixbuf = load_pixbuf_from_file_at_scale(img_file, icon_size);
 					
-					if (pixbuf != null){ return pixbuf; }
+					if (pixbuf != null){
+						_lookup_cache[cache_key] = pixbuf;
+						return pixbuf;
+					}
 				}
 			}
 		}
 
+		if (pixbuf != null){
+			_lookup_cache[cache_key] = pixbuf;
+		}
 		return pixbuf;
 	}
 	
@@ -139,11 +160,19 @@ public class IconManager : GLib.Object {
 		return new Gtk.Image.from_pixbuf(pix);
 	}
 
+	private static Gee.HashMap<string,Gdk.Pixbuf> _gicon_cache = new Gee.HashMap<string,Gdk.Pixbuf>();
+
 	public static Gdk.Pixbuf? lookup_gicon(GLib.Icon? gicon, int icon_size){
 
 		Gdk.Pixbuf? pixbuf = null;
 
 		if (gicon == null){ return null; }
+
+		string? gicon_str = gicon.to_string();
+		string key = "%s|%d".printf((gicon_str != null) ? gicon_str : "", icon_size);
+		if (_gicon_cache.has_key(key)){
+			return _gicon_cache[key];
+		}
 		
 		try {
 			var icon_info = theme.lookup_by_gicon(gicon, icon_size, Gtk.IconLookupFlags.FORCE_SIZE);
@@ -155,6 +184,9 @@ public class IconManager : GLib.Object {
 			log_debug(e.message);
 		}
 
+		if (pixbuf != null){
+			_gicon_cache[key] = pixbuf;
+		}
 		return pixbuf;
 	}
 

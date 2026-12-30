@@ -30,6 +30,13 @@ namespace TeeJee.FileSystem{
 	using TeeJee.ProcessHelper;
 	using TeeJee.Misc;
 
+	/* Caches for string path helpers */
+	public class PathCache : GLib.Object {
+		public static Gee.HashMap<string,string> basename_cache = new Gee.HashMap<string,string>();
+		public static Gee.HashMap<string,string> extension_cache = new Gee.HashMap<string,string>();
+		public const int MAX_ENTRIES = 50000;
+	}
+
 	public const int64 KB = 1000;
 	public const int64 MB = 1000 * KB;
 	public const int64 GB = 1000 * MB;
@@ -42,50 +49,107 @@ namespace TeeJee.FileSystem{
 	// path helpers ----------------------------
 	
 	public string file_parent(string file_path){
-		return File.new_for_path(file_path).get_parent().get_path();
+
+		if (file_path == null){ return ""; }
+		if (file_path.length == 0){ return ""; }
+
+		int end = file_path.length;
+		while (end > 1 && file_path[end-1] == '/'){
+			end--;
+		}
+		int idx = -1;
+		for (int i = end - 1; i >= 0; i--){
+			if (file_path[i] == '/'){ idx = i; break; }
+		}
+		if (idx < 0){ return ""; }
+		if (idx == 0){ return "/"; }
+		return file_path.substring(0, idx);
 	}
 
 	public string file_basename(string file_path){
-		return File.new_for_path(file_path).get_basename();
+
+		if (file_path == null){ return ""; }
+		if (file_path.length == 0){ return ""; }
+
+		if (PathCache.basename_cache.has_key(file_path)){
+			return PathCache.basename_cache[file_path];
+		}
+
+		int end = file_path.length;
+		while (end > 1 && file_path[end-1] == '/'){
+			end--;
+		}
+		string result;
+		if (end == 1 && file_path[0] == '/'){
+			result = "/";
+		}
+		else{
+			int idx = -1;
+			for (int i = end - 1; i >= 0; i--){
+				if (file_path[i] == '/'){ idx = i; break; }
+			}
+			if (idx < 0){
+				result = file_path.substring(0, end);
+			}
+			else{
+				result = file_path.substring(idx + 1, end - idx - 1);
+			}
+		}
+
+		if (PathCache.basename_cache.size > PathCache.MAX_ENTRIES){ PathCache.basename_cache.clear(); }
+		PathCache.basename_cache[file_path] = result;
+		return result;
 	}
 
 	public string file_get_title(string file_path){
-		
-		string file_name = File.new_for_path(file_path).get_basename();
 
-		int end = file_name.length - file_get_extension(file_path).length;
-		return file_name[0:end];
+		string file_name = file_basename(file_path);
+		string ext = file_get_extension(file_path);
+		int end = file_name.length - ext.length;
+		if (end < 0){ end = 0; }
+		return file_name.substring(0, end);
 	}
 
 	public string file_get_extension(string file_path){
-		
-		string file_name = File.new_for_path(file_path).get_basename();
 
-		string[] parts = file_name.split(".");
+		if (file_path == null){ return ""; }
+		if (PathCache.extension_cache.has_key(file_path)){
+			return PathCache.extension_cache[file_path];
+		}
 
-		if (parts.length == 1){
-			// no extension
+		string file_name = file_basename(file_path);
+
+		int idx = -1;
+		for (int i = file_name.length - 1; i >= 0; i--){
+			if (file_name[i] == '.'){ idx = i; break; }
+		}
+		if (idx <= 0){
+			if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
+			PathCache.extension_cache[file_path] = "";
 			return "";
 		}
-		
-		if (parts.length > 2){
-			
-			string ext1 = parts[parts.length-2];
-			string ext2 = parts[parts.length-1];
-			
-			if ((ext1.length <= 4) && (ext2.length <= 4) && (ext1 == "tar")){
-				// 2-part extension
-				return ".%s.%s".printf(parts[parts.length-2], parts[parts.length-1]);
+
+		// 2-part extension like .tar.gz
+		int prev = -1;
+		for (int i = idx - 1; i >= 0; i--){
+			if (file_name[i] == '.'){ prev = i; break; }
+		}
+		if (prev >= 0){
+			string part1 = file_name.substring(prev + 1, idx - prev - 1);
+			string part2 = file_name.substring(idx + 1, file_name.length - idx - 1);
+			if ((part1.length <= 4) && (part2.length <= 4) && (part1.down() == "tar")){
+				string result = "." + file_name.substring(prev + 1, file_name.length - prev - 1);
+				if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
+				PathCache.extension_cache[file_path] = result;
+				return result;
 			}
 		}
-		
-		if (parts.length > 1){
-			return ".%s".printf(parts[parts.length - 1]);
-		}
 
-		return "";
+		string result = "." + file_name.substring(idx + 1, file_name.length - idx - 1);
+		if (PathCache.extension_cache.size > PathCache.MAX_ENTRIES){ PathCache.extension_cache.clear(); }
+		PathCache.extension_cache[file_path] = result;
+		return result;
 	}
-
 	public string file_generate_unique_name(string file_path){
 		
 		string title = file_get_title(file_path);

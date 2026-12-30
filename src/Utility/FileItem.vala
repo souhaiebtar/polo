@@ -546,16 +546,30 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 
 	// name and path -----------------------
 
+	private string _file_name_cache = "";
+	private string _file_name_cache_path = "";
+
 	public string file_name {
 		owned get{
 			if (file_path.length == 0){ return ""; }
-			return file_basename(file_path);
+			if (_file_name_cache_path != file_path){
+				_file_name_cache = file_basename(file_path);
+				_file_name_cache_path = file_path;
+			}
+			return _file_name_cache;
 		}
 	}
 
+	private string _file_extension_cache = "";
+	private string _file_extension_cache_path = "";
+
 	public string file_extension {
 		owned get{
-			return file_get_extension(file_path);
+			if (_file_extension_cache_path != file_path){
+				_file_extension_cache = file_get_extension(file_path);
+				_file_extension_cache_path = file_path;
+			}
+			return _file_extension_cache;
 		}
 	}
 	
@@ -900,18 +914,29 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 		}
 	}
 
+	private int _count_photos = -1;
+	private int _count_photos_for_children_size = -1;
+
 	public int count_photos {
 		get{
+			if (_count_photos_for_children_size == children.size){ return _count_photos; }
 			int count = 0;
 			foreach(var child in children.values){
 				if (child.is_image){ count++; }
 			}
+			_count_photos = count;
+			_count_photos_for_children_size = children.size;
 			return count;
 		}
 	}
 
+	private int _count_documents = -1;
+	private int _count_documents_for_children_size = -1;
+
 	public int count_documents {
 		get{
+
+			if (_count_documents_for_children_size == children.size){ return _count_documents; }
 
 			int count = 0;
 
@@ -935,26 +960,40 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 				}
 			}
 
+			_count_documents = count;
+			_count_documents_for_children_size = children.size;
 			return count;
 		}
 	}
 
+	private int _count_music = -1;
+	private int _count_music_for_children_size = -1;
+
 	public int count_music {
 		get{
+			if (_count_music_for_children_size == children.size){ return _count_music; }
 			int count = 0;
 			foreach(var child in children.values){
 				if (child.is_audio){ count++; }
 			}
+			_count_music = count;
+			_count_music_for_children_size = children.size;
 			return count;
 		}
 	}
 
+	private int _count_videos = -1;
+	private int _count_videos_for_children_size = -1;
+
 	public int count_videos {
 		get{
+			if (_count_videos_for_children_size == children.size){ return _count_videos; }
 			int count = 0;
 			foreach(var child in children.values){
 				if (child.is_video){ count++; }
 			}
+			_count_videos = count;
+			_count_videos_for_children_size = children.size;
 			return count;
 		}
 	}
@@ -1341,8 +1380,9 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 			this.filesystem_id = info.get_attribute_string(FileAttribute.ID_FILESYSTEM);
 
 			if (this.file_type == FileType.DIRECTORY){
-				query_file_system_info();
-				read_hidden_list();
+				// Filesystem info (statfs) and .hidden are only needed for the
+				// folder that is displayed, not for every subfolder listed in it.
+				// They are queried lazily in query_file_system_info()/read_hidden_list().
 			}
 
 			set_content_type_desc();
@@ -1409,6 +1449,8 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 		//log_debug("FileItem: query_children(): lock_acquired");
 		
 		query_file_info(); // read folder properties
+
+		read_hidden_list();
 		
 		try{
 
@@ -2097,13 +2139,19 @@ public class FileItem : GLib.Object, Gee.Comparable<FileItem> {
 		set_content_type_icon();
 	}
 	
+	private static Gee.HashMap<string,string> _ctype_desc_cache = new Gee.HashMap<string,string>();
+
 	public void set_content_type_desc(){
 		if (content_type.length == 0){ return; }
 		if ((MimeType.mimetypes != null) && MimeType.mimetypes.has_key(this.content_type)){
 			this.content_type_desc = MimeType.mimetypes[this.content_type].comment;
 		}
-		else if (this.content_type_desc.length == 0){
+		else if (_ctype_desc_cache.has_key(this.content_type)){
+			this.content_type_desc = _ctype_desc_cache[this.content_type];
+		}
+		else{
 			this.content_type_desc = GLib.ContentType.get_description(this.content_type);
+			_ctype_desc_cache[this.content_type] = this.content_type_desc;
 		}
 	}
 	
