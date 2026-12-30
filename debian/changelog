@@ -1,3 +1,9 @@
+polo-file-manager (18.9.0) trixie; urgency=medium
+
+  * feat: bundle the PDF, ISO, video and ClamAV plugins
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Wed, 30 Dec 2026 18:57:33 +0000
+
 polo-file-manager (18.8.12) trixie; urgency=medium
 
   * docs: credit fork maintainer, link fork repo, reference original project
