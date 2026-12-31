@@ -1695,11 +1695,27 @@ public class Main : GLib.Object {
 				continue;
 			}
 			else{
+				// remove swap/snap children from disks so no consumer
+				// (sidebar, device popover, write-to-USB...) can show them
+				prune_hidden_children(dev);
 				list.add(dev);
 			}
 		}
 
 		return list;
+	}
+
+	private static void prune_hidden_children(Device dev){
+
+		for (int i = dev.children.size - 1; i >= 0; i--){
+			var child = dev.children[i];
+			if (child.is_snap_volume || child.is_swap_volume || child.is_device_swap(child.device)){
+				dev.children.remove_at(i);
+			}
+			else{
+				prune_hidden_children(child);
+			}
+		}
 	}
 }
 

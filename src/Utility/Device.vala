@@ -403,7 +403,11 @@ public class Device : GLib.Object, Gee.Comparable<Device>{
 
 	public bool is_swap_volume {
 		get {
-			return (fstype == "swap");
+			if (fstype == "swap"){ return true; }
+			foreach (var mnt in mount_points){
+				if (mnt.mount_point == "[SWAP]"){ return true; }
+			}
+			return is_device_swap(device);
 		}
 	}
 
@@ -939,7 +943,12 @@ public class Device : GLib.Object, Gee.Comparable<Device>{
 					pi.size_bytes = int64.parse(match.fetch(++pos).strip());
 
 					var mp = match.fetch(++pos).strip();
-					if (mp.length > 0){
+					if (mp == "[SWAP]"){
+						// lsblk shows an active swap partition as MOUNTPOINT="[SWAP]"
+						// (sometimes with an empty FSTYPE). It is not a mount point.
+						pi.fstype = "swap";
+					}
+					else if (mp.length > 0){
 						pi.mount_points.add(new MountEntry(pi,mp,""));
 					}
 
@@ -1327,6 +1336,50 @@ public class Device : GLib.Object, Gee.Comparable<Device>{
 	}
 
 	// static helpers ----------------------------------
+
+	private static string swap_devices_cache = "";
+	private static int64 swap_devices_cache_time = 0;
+
+	private static void refresh_swap_devices_cache(){
+
+		int64 now = get_monotonic_time() / 1000;
+		if ((now - swap_devices_cache_time) < 2000){ return; }
+
+		swap_devices_cache = "";
+
+		try {
+			if (File.new_for_path("/proc/swaps").query_exists()){
+				string txt = file_read("/proc/swaps");
+				foreach(string line in txt.split("\n")){
+					var fields = line.strip().split(" ");
+					if ((fields.length > 0) && fields[0].has_prefix("/")){
+						if (swap_devices_cache.length > 0){ swap_devices_cache += "\n"; }
+						swap_devices_cache += fields[0].strip();
+					}
+				}
+			}
+		}
+		catch (Error e) {
+			log_error(e.message);
+		}
+
+		swap_devices_cache_time = now;
+	}
+
+	public static bool is_device_swap(string device_path){
+
+		if (device_path.length == 0){ return false; }
+
+		refresh_swap_devices_cache();
+
+		if (swap_devices_cache.length == 0){ return false; }
+
+		foreach(string line in swap_devices_cache.split("\n")){
+			if (line.strip() == device_path){ return true; }
+		}
+
+		return false;
+	}
 
 	public static Device? get_device_by_uuid(string uuid, Gee.ArrayList<Device>? _list = null){
 

@@ -554,7 +554,7 @@ public class Sidebar : Gtk.Box {
 
 	private SidebarItem? add_device(Device dev){
 
-		if (dev.is_snap_volume || dev.is_swap_volume){
+		if (dev.is_snap_volume || dev.is_swap_volume || Device.is_device_swap(dev.device)){
 			return null;
 		}
 

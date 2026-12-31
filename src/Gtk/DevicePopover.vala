@@ -917,7 +917,7 @@ public class DevicePopover : Gtk.Popover {
 
 		if (dev.size_bytes < 100 * KB){ return null; }
 
-		if (dev.fstype == "swap") { return null; }
+		if (dev.is_snap_volume || dev.is_swap_volume || Device.is_device_swap(dev.device)) { return null; }
 		
 		TreeIter iter;
 		model.append(out iter, iter_parent);

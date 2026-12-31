@@ -371,7 +371,11 @@ public class Device : GLib.Object, Gee.Comparable<Device>{
 
 	public bool is_swap_volume {
 		get {
-			return (fstype == "swap");
+			if (fstype == "swap"){ return true; }
+			foreach (var mnt in mount_points){
+				if (mnt.mount_point == "[SWAP]"){ return true; }
+			}
+			return false;
 		}
 	}
 
@@ -761,7 +765,12 @@ public class Device : GLib.Object, Gee.Comparable<Device>{
 					pi.size_bytes = int64.parse(match.fetch(++pos).strip());
 
 					var mp = match.fetch(++pos).strip();
-					if (mp.length > 0){
+					if (mp == "[SWAP]"){
+						// lsblk shows an active swap partition as MOUNTPOINT="[SWAP]"
+						// (sometimes with an empty FSTYPE). It is not a mount point.
+						pi.fstype = "swap";
+					}
+					else if (mp.length > 0){
 						pi.mount_points.add(new MountEntry(pi,mp,""));
 					}
 
