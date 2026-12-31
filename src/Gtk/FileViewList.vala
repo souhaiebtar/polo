@@ -1674,17 +1674,139 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		};
 		Gdk.DragAction actions = Gdk.DragAction.COPY | Gdk.DragAction.MOVE | Gdk.DragAction.LINK;
 
-		// List view (TreeView)
+		// Drag source: the views' model is a Gtk.TreeModelFilter, which
+		// implements Gtk.TreeDragSource, so dragging out works.
 		treeview.enable_model_drag_source(Gdk.ModifierType.BUTTON1_MASK, targets, actions);
-		treeview.enable_model_drag_dest(targets, actions);
 		treeview.drag_data_get.connect(on_drag_data_get);
-		treeview.drag_data_received.connect(on_drag_data_received);
 
-		// Icon view (IconView)
 		iconview.enable_model_drag_source(Gdk.ModifierType.BUTTON1_MASK, targets, actions);
-		iconview.enable_model_drag_dest(targets, actions);
 		iconview.drag_data_get.connect(on_drag_data_get);
-		iconview.drag_data_received.connect(on_drag_data_received);
+
+		// Drop target: registered on the FileViewList box, not on the views.
+		// Gtk.TreeModelFilter is not a Gtk.TreeDragDest, so the views would
+		// reject drops; and the views live inside a Gtk.Overlay whose
+		// pass-through message label would otherwise swallow the hit-test
+		// (GTK looks the drop site up by walking from the widget under the
+		// pointer to its ancestors, which never reaches the treeview when
+		// the pointer is over the overlay child).
+		// Do not use DestDefaults.DROP: GTK would fetch the data itself
+		// before emitting drag-drop, and our handler fetches it too.
+		Gtk.drag_dest_set(this, Gtk.DestDefaults.MOTION | Gtk.DestDefaults.HIGHLIGHT, targets, actions);
+		this.drag_motion.connect(on_view_drag_motion);
+		this.drag_drop.connect(on_view_drag_drop);
+		this.drag_data_received.connect(on_drag_data_received);
+	}
+
+	private bool is_valid_drop_destination(FileItem? dest_item){
+		return (dest_item != null) && dest_item.is_directory && !dest_item.is_trash
+			&& !(dest_item is FileItemArchive) && (dest_item.file_path.length > 0);
+	}
+
+	private FileItem? get_drop_destination_item(int x, int y){
+
+		FileItem? dest = current_item;
+
+		if (current_item == null){ return null; }
+
+		if (view_mode == ViewMode.LIST){
+
+			int vx, vy;
+			translate_coordinates(treeview, x, y, out vx, out vy);
+
+			int bx, by;
+			treeview.convert_widget_to_bin_window_coords(vx, vy, out bx, out by);
+
+			TreePath? path;
+			TreeViewColumn? column;
+			int cell_x, cell_y;
+
+			if (treeview.get_path_at_pos(bx, by, out path, out column, out cell_x, out cell_y) && (path != null)){
+				if (treefilter != null){
+					TreeIter iter;
+					if (treefilter.get_iter(out iter, path)){
+						FileItem? item = null;
+						treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
+						if ((item != null) && item.is_directory){
+							dest = item;
+						}
+					}
+				}
+			}
+		}
+		else{
+			int vx, vy;
+			translate_coordinates(iconview, x, y, out vx, out vy);
+
+			TreePath? path;
+			CellRenderer? cell;
+			if (iconview.get_item_at_pos(vx, vy, out path, out cell) && (path != null)){
+				if (treefilter != null){
+					TreeIter iter;
+					if (treefilter.get_iter(out iter, path)){
+						FileItem? item = null;
+						treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
+						if ((item != null) && item.is_directory){
+							dest = item;
+						}
+					}
+				}
+			}
+		}
+
+		return dest;
+	}
+
+	private bool on_view_drag_motion(Gdk.DragContext context, int x, int y, uint time){
+
+		FileItem? dest = get_drop_destination_item(x, y);
+		if (!is_valid_drop_destination(dest)){
+			Gdk.drag_status(context, 0, time);
+			return true;
+		}
+
+		Gdk.DragAction act = dnd_effective_action(context);
+		Gdk.DragAction allowed = context.get_actions();
+		if ((act & allowed) == 0){
+			if ((allowed & Gdk.DragAction.MOVE) != 0){ act = Gdk.DragAction.MOVE; }
+			else if ((allowed & Gdk.DragAction.COPY) != 0){ act = Gdk.DragAction.COPY; }
+			else if ((allowed & Gdk.DragAction.LINK) != 0){ act = Gdk.DragAction.LINK; }
+			else { act = 0; }
+		}
+
+		Gdk.drag_status(context, act, time);
+		return true;
+	}
+
+	private Gdk.Atom choose_drop_target(Gdk.DragContext context){
+
+		Gdk.Atom plain = Gdk.Atom.NONE;
+
+		unowned GLib.List<Gdk.Atom>? targets = context.list_targets();
+		if (targets == null){ return Gdk.Atom.NONE; }
+
+		foreach (Gdk.Atom atom in targets){
+			string name = atom.name();
+			if (name == "text/uri-list"){ return atom; }
+			if (name == "text/plain"){ plain = atom; }
+		}
+
+		return plain;
+	}
+
+	private bool on_view_drag_drop(Gdk.DragContext context, int x, int y, uint time){
+
+		FileItem? dest = get_drop_destination_item(x, y);
+		if (!is_valid_drop_destination(dest)){
+			return false;
+		}
+
+		Gdk.Atom target = choose_drop_target(context);
+		if (target == Gdk.Atom.NONE){
+			return false;
+		}
+
+		Gtk.drag_get_data(this, context, target, time);
+		return true;
 	}
 
 	private void on_drag_data_get (Gdk.DragContext context, Gtk.SelectionData data, uint info, uint time) {
@@ -1828,50 +1950,6 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		return items;
 	}
 
-	private FileItem? get_drop_destination_item(int x, int y){
-
-		FileItem? dest = current_item;
-
-		if (current_item == null){ return null; }
-
-		if (view_mode == ViewMode.LIST){
-
-			int bx, by;
-			treeview.convert_widget_to_bin_window_coords(x, y, out bx, out by);
-
-			TreePath? path;
-			TreeViewColumn? column;
-			int cell_x, cell_y;
-
-			if (treeview.get_path_at_pos(bx, by, out path, out column, out cell_x, out cell_y) && (path != null)){
-				TreeIter iter;
-				if (treefilter.get_iter(out iter, path)){
-					FileItem? item = null;
-					treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
-					if ((item != null) && item.is_directory){
-						dest = item;
-					}
-				}
-			}
-		}
-		else{
-			TreePath? path;
-			CellRenderer? cell;
-			if (iconview.get_item_at_pos(x, y, out path, out cell) && (path != null)){
-				TreeIter iter;
-				if (treefilter.get_iter(out iter, path)){
-					FileItem? item = null;
-					treefilter.get(iter, FileViewColumn.ITEM, out item, -1);
-					if ((item != null) && item.is_directory){
-						dest = item;
-					}
-				}
-			}
-		}
-
-		return dest;
-	}
-
 	private void on_drag_data_received (Gdk.DragContext drag_context, int x, int y, Gtk.SelectionData data, uint info, uint time) {
 
 		log_debug("on_drag_data_received");
@@ -1881,7 +1959,7 @@ public class FileViewList : Gtk.Box, IFileViewList {
 		try {
 			FileItem? dest_item = get_drop_destination_item(x, y);
 
-			if ((dest_item == null) || !dest_item.is_directory || dest_item.is_trash || (dest_item is FileItemArchive)){
+			if (!is_valid_drop_destination(dest_item) || (dest_item == null)){
 				Gtk.drag_finish(drag_context, false, false, time);
 				return;
 			}
