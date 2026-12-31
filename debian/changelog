@@ -1,3 +1,9 @@
+polo-file-manager (18.11.1) trixie; urgency=medium
+
+  * fix(dnd): accept drops on the file view and register it on the view box
+
+ -- souhaiebtar <tarhounisouhaieb@gmail.com>  Thu, 31 Dec 2026 13:25:20 +0000
+
 polo-file-manager (18.11.0) trixie; urgency=medium
 
   * feat: recent/starred, content search, undo/redo, custom actions, folder
